@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "record_id": "rec_hinged-cabinet-fixed-left-shelf_20261202_160007_334307_ce8a5685",
+  "revision_id": "rev_000001",
+  "created_at": "2026-12-02T16:00:07Z",
+  "prompt_kind": "single_prompt",
+  "prompt_sha256": "4461c42c98d8f56fadd8ffa804e5b72f1bae14344f3e3e926d5b4fbc1a86d115",
+  "source": {
+    "run_id": null,
+    "prompt_index": null
+  },
+  "generation": {
+    "provider": "deepseek",
+    "model_id": "deepseek-flash",
+    "thinking_level": "high",
+    "openai_transport": null,
+    "openai_reasoning_summary": null,
+    "max_turns": 100,
+    "max_cost_usd": null
+  },
+  "artifacts": {
+    "prompt_txt": "revisions/rev_000001/prompt.txt",
+    "prompt_series_json": null,
+    "model_py": "revisions/rev_000001/model.py",
+    "provenance_json": "revisions/rev_000001/provenance.json",
+    "cost_json": null,
+    "inputs_dir": "revisions/rev_000001/inputs",
+    "traces_dir": "revisions/rev_000001/traces"
+  },
+  "hashes": {
+    "prompt_sha256": "4461c42c98d8f56fadd8ffa804e5b72f1bae14344f3e3e926d5b4fbc1a86d115",
+    "model_py_sha256": "5e7bc735ac2e7d00e7bb3c7cfcf91ddd5665993158b4729186a7385606a3dae2"
+  },
+  "run_summary": {
+    "turn_count": 13,
+    "tool_call_count": 15,
+    "compile_attempt_count": 2,
+    "final_status": "success"
+  },
+  "parent": null,
+  "seed": null,
+  "inherited_inputs": []
+}

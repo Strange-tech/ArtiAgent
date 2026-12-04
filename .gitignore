@@ -1,0 +1,39 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Local agent state and generated assets
+/.bbox_tmp/
+/.compile_tmp/
+/.scene_check/
+/.harness-skills/
+/.sessions/
+/.trash/
+/.review_state.json
+/MEMORY.md
+/REVIEW_NOTES.md
+/model.py
+/assets/
+/input/
+/output/
+/outputs/
+
+# Runtime storage, with one retained cabinet hinge fixture
+/data/*
+!/data/records/
+/data/records/*
+!/data/records/rec_hinged-cabinet-fixed-left-shelf_20261202_160007_334307_ce8a5685/
+
+# Local credentials, logs, and backups
+.env
+.env.*
+!.env.example
+*.log
+*.bak
+*.bak[0-9]*
+/test/results_*.txt

@@ -1,0 +1,48 @@
+{
+  "schema_version": 3,
+  "record_id": "rec_hinged-cabinet-fixed-left-shelf_20261202_160007_334307_ce8a5685",
+  "created_at": "2026-12-02T16:00:07Z",
+  "updated_at": "2026-12-02T16:00:07Z",
+  "rating": null,
+  "secondary_rating": null,
+  "author": null,
+  "rated_by": null,
+  "secondary_rated_by": null,
+  "kind": "generated_model",
+  "prompt_kind": "single_prompt",
+  "category_slug": null,
+  "source": {
+    "run_id": null,
+    "prompt_index": null
+  },
+  "sdk_package": "sdk",
+  "provider": "deepseek",
+  "model_id": "deepseek-flash",
+  "label": null,
+  "tags": [],
+  "category_title": null,
+  "display": {
+    "title": "hinged cabinet fixed left shelf",
+    "prompt_preview": "hinged cabinet fixed left shelf"
+  },
+  "artifacts": {
+    "prompt_txt": "revisions/rev_000001/prompt.txt",
+    "prompt_series_json": null,
+    "model_py": "revisions/rev_000001/model.py",
+    "provenance_json": "revisions/rev_000001/provenance.json",
+    "cost_json": null,
+    "inputs_dir": "inputs",
+    "traces_dir": "traces"
+  },
+  "hashes": {
+    "prompt_sha256": "4461c42c98d8f56fadd8ffa804e5b72f1bae14344f3e3e926d5b4fbc1a86d115",
+    "model_py_sha256": "5e7bc735ac2e7d00e7bb3c7cfcf91ddd5665993158b4729186a7385606a3dae2"
+  },
+  "active_revision_id": "rev_000001",
+  "lineage": {
+    "origin_record_id": "rec_hinged-cabinet-fixed-left-shelf_20261202_160007_334307_ce8a5685",
+    "parent_record_id": null,
+    "parent_revision_id": null,
+    "edit_mode": "root"
+  }
+}
