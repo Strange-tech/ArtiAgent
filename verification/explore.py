@@ -1,0 +1,461 @@
+"""Finite path diagnostics. A failed search never establishes uniqueness."""
+
+import itertools
+import math
+
+import numpy as np
+from trimesh import transformations as tf
+
+from .solids import SurfaceDistances, overlap, path_check, solid, unit
+from .thread_motion import check_thread
+
+
+def vec(x):
+    a = np.asarray(x, float)
+    if a.shape != (3,) or not np.isfinite(a).all():
+        raise ValueError("Expected finite XYZ")
+    return a
+
+
+class _OrderLimit(Exception):
+    pass
+
+
+class _OrderCache:
+    """Local to one search. Repeated obstacle/pose pairs share certified results."""
+
+    def __init__(self):
+        self.rows = {}
+        self.hits = 0
+
+    def pair(self, kind, a, b, params, compute):
+        from .incremental import key
+
+        token = key([kind, a, b, params])
+        if token in self.rows:
+            self.hits += 1
+            return self.rows[token]
+        result = compute()
+        self.rows[token] = result
+        return result
+
+
+class _OrderDistances(SurfaceDistances):
+    def __init__(self, seconds):
+        import time
+
+        if not 0 <= seconds <= 900:
+            raise ValueError("time_limit_s must be between 0 and 900")
+        super().__init__(_OrderCache())
+        self.clock = time.monotonic
+        self.deadline = self.clock() + seconds
+        self.queries = 0
+
+    def check_time(self):
+        if self.clock() >= self.deadline:
+            raise _OrderLimit()
+
+    def gap(self, a, b, pose=None):
+        self.check_time()
+        self.queries += 1
+        return super().gap(a, b, pose)
+
+
+def order(
+    meshes, plan, directions=None, budget=300, multi_stage=True, time_limit_s=180
+):
+    """Search backwards. Memoize remaining sets and respect screw prerequisites."""
+    solids = {k: solid(v) for k, v in meshes.items()}
+    d = _OrderDistances(time_limit_s)
+    steps = {s["part"]: s for s in plan.get("assembly", [])}
+    axes = [unit(vec(x)) for x in (directions or list(np.eye(3)) + list(-np.eye(3)))]
+    tried, dead = [], set()
+
+    def visit(left):
+        if not left:
+            return []
+        if left in dead:
+            return None
+        receivers = {
+            steps[n]["thread"]["receiver"] for n in left if "thread" in steps.get(n, {})
+        }
+        for n in sorted(
+            left - receivers, key=lambda k: ("thread" not in steps.get(k, {}), k)
+        ):
+            others = sorted(left - {n})
+            step = steps.get(n, {})
+            candidates = (
+                [step]
+                if "thread" in step
+                else (
+                    [dict(part=n, insert=a.tolist()) for a in axes]
+                    if others
+                    else [dict(part=n)]
+                )
+            )
+            if others and "thread" not in step and "insert" in step:
+                candidates = [step] + list(candidates)
+            for candidate in candidates:
+                d.check_time()
+                if len(tried) >= budget:
+                    return None
+                if others and multi_stage:
+                    candidate = dict(candidate, auto_route=True)
+                if "thread" in candidate:
+                    result = next(
+                        check_thread(
+                            candidate, others, plan["parts"], meshes, solids, d
+                        )
+                    )
+                    ok = result["status"] == "pass"
+                elif others:
+                    from .routes import approach
+
+                    result = approach(
+                        candidate, -unit(candidate["insert"]), others, solids, d
+                    )
+                    ok = result["state"] == "clear"
+                else:
+                    result, ok = {}, True
+                tried.append(dict(candidate=candidate, result=result))
+                if ok:
+                    access = result.get("approach", result)
+                    if "route" in access:
+                        candidate = dict(candidate, route=access["route"])
+                    prefix = visit(left - {n})
+                    if prefix is not None:
+                        return prefix + [candidate]
+                    break  # All withdrawals leave exactly the same remaining assembly.
+        dead.add(left)
+        return None
+
+    timed_out = False
+    try:
+        solution = visit(frozenset(solids))
+    except _OrderLimit:
+        solution = None
+        timed_out = True
+    return dict(
+        status="found" if solution else "unknown",
+        assembly=solution,
+        attempts=len(tried),
+        recent=tried[-8:],
+        budget_reached=timed_out or len(tried) >= budget,
+        time_limit_reached=timed_out,
+        time_limit_s=time_limit_s,
+        distance_queries=d.queries,
+        cached_paths=d.cache.hits,
+        scope="Bounded reverse search, including optional staged access and declared threads. Recompile the proposed plan.",
+    )
+
+
+def chains(source):
+    parents = {j["child"]: j for j in source["joints"]}
+    result = {}
+    for child in source["links"]:
+        name = child
+        path, seen = [], set()
+        while name in parents:
+            if name in seen:
+                raise ValueError("Cyclic joints")
+            seen.add(name)
+            path.append(parents[name])
+            name = parents[name]["parent"]
+        result[child] = path[::-1]
+    return result
+
+
+def pose(path, values):
+    m = np.eye(4)
+    for j in path:
+        if j["type"] == "fixed":
+            continue
+        v = values.get(j["name"], 0.0)
+        axis = unit(vec(j["axis"]))
+        m = m @ (
+            tf.translation_matrix(v * axis)
+            if j["type"] == "prismatic"
+            else tf.rotation_matrix(v, axis, vec(j["origin_mm"]))
+        )
+    return m
+
+
+def speed(path, mesh, start, end):
+    # Enclose every descendant point by a ball about the rest origin.
+    radius = float(np.linalg.norm(mesh.vertices, axis=1).max())
+    total = 0.0
+    for j in reversed(path):
+        a, b = start.get(j["name"], 0.0), end.get(j["name"], 0.0)
+        if j["type"] == "fixed":
+            continue
+        if j["type"] == "prismatic":
+            total += abs(b - a)
+            radius += max(abs(a), abs(b))
+        else:
+            p = np.linalg.norm(vec(j["origin_mm"]))
+            total += abs(b - a) * (radius + p)
+            radius += 2 * p
+    return total, radius
+
+
+def coupled(meshes, plan, source, waypoints):
+    """Piecewise linear simultaneous joint travel. Bound relative point speed."""
+    paths = chains(source)
+    paths = {n: paths[owner] for n, owner in plan["parts"].items()}
+    limits = {j["name"]: j["limits"] for j in source["joints"] if j["type"] != "fixed"}
+    if len(waypoints) < 2:
+        raise ValueError("Supply two or more joint configurations")
+    for q in waypoints:
+        if not q.keys() <= limits.keys() or any(
+            not lo <= q.get(k, 0) <= hi for k, (lo, hi) in limits.items()
+        ):
+            raise ValueError("Unknown joint or position outside limits")
+    solids = {k: solid(v) for k, v in meshes.items()}
+    d = SurfaceDistances()
+    findings = []
+    for i, (a, b) in enumerate(zip(waypoints, waypoints[1:])):
+        for x, y in itertools.combinations(meshes, 2):
+            # Transform x into y's rest frame. Cancel the common prefix.
+            left, right = paths[x], paths[y]
+            while left and right and left[0] == right[0]:
+                left, right = left[1:], right[1:]
+            if not left and not right:
+                if overlap(solids[x], solids[y]) > 1e-7:
+                    findings.append(
+                        dict(segment=i, parts=[x, y], state="blocked", fraction=0)
+                    )
+                continue
+
+            def move(t, a=a, b=b, left=left, right=right):
+                q = {k: (1 - t) * a.get(k, 0) + t * b.get(k, 0) for k in limits}
+                return np.linalg.inv(pose(right, q)) @ pose(left, q)
+
+            # The inverse of the right chain acts last, in reverse product order.
+            v, r = speed(left, meshes[x], a, b)
+            for j in right:
+                u, w = a.get(j["name"], 0), b.get(j["name"], 0)
+                if j["type"] == "prismatic":
+                    v += abs(w - u)
+                    r += max(abs(u), abs(w))
+                elif j["type"] != "fixed":
+                    p = np.linalg.norm(vec(j["origin_mm"]))
+                    v += abs(w - u) * (r + p)
+                    r += 2 * p
+            state, t = path_check(
+                solids[x], solids[y], move, v, distances=d, depth=18, budget=16384
+            )
+            if state != "clear":
+                findings.append(dict(segment=i, parts=[x, y], state=state, fraction=t))
+    return dict(
+        stage="coupled",
+        status="fail"
+        if any(f["state"] == "blocked" for f in findings)
+        else "unknown"
+        if findings
+        else "pass",
+        findings=findings,
+        waypoints=waypoints,
+        scope="Only these prescribed segments, with declared owners",
+    )
+
+
+def play(
+    meshes, plan, source, joint, tolerance_mm, probes=None, moving=None, landmarks=None
+):
+    """Numerical lower bound for revolute play using axial/radial invariants."""
+    j = next((x for x in source["joints"] if x["name"] == joint), None)
+    if (
+        not j
+        or j["type"] not in ("continuous", "revolute")
+        or not 0 <= tolerance_mm < math.inf
+    ):
+        raise ValueError("Expected revolute joint and finite nonnegative tolerance")
+    z, p = unit(vec(j["axis"])), vec(j["origin_mm"])
+    child = [n for n, o in plan["parts"].items() if o == j["child"]]
+    moving = set(child if moving is None else moving)
+    if (
+        not moving
+        or not moving < meshes.keys()
+        or not moving.intersection(child)
+        or any(plan["parts"][n] == j["parent"] for n in moving)
+    ):
+        raise ValueError("Move child geometry and keep parent grounded")
+    target = sorted(moving.intersection(child))
+    pts = (
+        np.vstack([meshes[n].vertices for n in target])
+        if landmarks is None
+        else np.array([vec(x) for x in landmarks])
+    )
+    if not len(pts):
+        raise ValueError("Need a landmark")
+    solids = {k: solid(v) for k, v in meshes.items()}
+    if any(
+        overlap(solids[x], solids[y]) > 1e-7
+        for x, y in itertools.combinations(meshes, 2)
+    ):
+        return dict(stage="play", status="unknown", reason="Rest pose intersects")
+    if probes is None:
+        x = unit(np.cross(z, np.eye(3)[np.argmin(abs(z))]))
+        axes = [x, -x, np.cross(z, x), -np.cross(z, x)]
+        probes = [
+            dict(shift_mm=(a * l).tolist())
+            for l in (0.1, 0.5, 2.0)
+            for a in [z, -z, *axes]
+        ]
+        probes.extend(
+            dict(axis=a.tolist(), angle_deg=t, shift_mm=(z * s).tolist())
+            for t in (1.0, 2.0, 4.0)
+            for a in axes
+            for s in (0.0, 0.02, -0.02)
+        )
+
+    def invariants(v):
+        return np.column_stack(
+            ((v - p) @ z, np.linalg.norm(np.cross(v - p, z), axis=1))
+        )
+
+    base = invariants(pts)
+    best, witness = 0.0, None
+    counts = dict(clear=0, blocked=0, unknown=0)
+    d = SurfaceDistances()
+    events = []
+    for probe in probes:
+        pivot = vec(probe.get("pivot_mm", p))
+        axis = unit(vec(probe.get("axis", z)))
+        shift = vec(probe.get("shift_mm", [0] * 3))
+        angle = math.radians(float(probe.get("angle_deg", 0)))
+        if not math.isfinite(angle):
+            raise ValueError("Nonfinite rotation")
+
+        def move(t, shift=shift, angle=angle, axis=axis, pivot=pivot):
+            return tf.translation_matrix(t * shift) @ tf.rotation_matrix(
+                t * angle, axis, pivot
+            )
+
+        state = "clear"
+        for a, b in itertools.product(sorted(moving), sorted(meshes.keys() - moving)):
+            r = np.linalg.norm(np.cross(meshes[a].vertices - pivot, axis), axis=1).max()
+            s, t = path_check(
+                solids[a],
+                solids[b],
+                move,
+                np.linalg.norm(shift) + abs(angle) * r,
+                depth=17,
+                budget=8192,
+                distances=d,
+            )
+            if s != "clear":
+                state = s
+                events.append(dict(probe=probe, parts=[a, b], state=s, fraction=t))
+                break
+        counts[state] += 1
+        if state != "clear":
+            continue
+        end = tf.transform_points(pts, move(1))
+        deviation = np.linalg.norm(invariants(end) - base, axis=1)
+        i = int(deviation.argmax())
+        if deviation[i] > best:
+            best = float(deviation[i])
+            witness = dict(
+                probe=probe,
+                pivot_mm=pivot.tolist(),
+                landmark_mm=pts[i].tolist(),
+                endpoint_mm=end[i].tolist(),
+            )
+    return dict(
+        stage="play",
+        joint=joint,
+        status="fail" if best > tolerance_mm else "unknown",
+        tolerance_mm=tolerance_mm,
+        lower_bound_mm=best,
+        upper_bound_mm=None,
+        witness=witness,
+        counts=counts,
+        obstacles=events[:12],
+        moving=sorted(moving),
+        fixed=sorted(meshes.keys() - moving),
+        scope="Nominal rigid straight twist probes from rest. Axial and radial invariants bound deviation from any ideal rotation. No containment or retention certificate.",
+    )
+
+
+def gravity(
+    meshes,
+    plan,
+    source,
+    density_kg_m3,
+    positions=None,
+    gravity_m_s2=(0, 0, -9.81),
+    mirror_axis=None,
+    plane_mm=0.0,
+):
+    """Static external loads from actual nominal meshes. Locked pose, uniform effective density."""
+    positions = positions or {}
+    g = vec(gravity_m_s2)
+    paths = chains(source)
+    limits = {j["name"]: j["limits"] for j in source["joints"] if j["type"] != "fixed"}
+    if not positions.keys() <= limits.keys() or any(
+        not lo <= positions.get(k, 0) <= hi for k, (lo, hi) in limits.items()
+    ):
+        raise ValueError("Invalid joint position")
+    bodies = {}
+    if mirror_axis is not None:
+        axis_index = ["x", "y", "z"].index(mirror_axis)
+        if not math.isfinite(plane_mm):
+            raise ValueError("Expected a finite mirror plane coordinate")
+        normal = np.eye(3)[axis_index]
+        reflect = tf.reflection_matrix(normal * plane_mm, normal)
+    for n, m in meshes.items():
+        rho = density_kg_m3[n] if isinstance(density_kg_m3, dict) else density_kg_m3
+        if not 0 < rho < math.inf:
+            raise ValueError("Positive effective density required")
+        T = pose(paths[plan["parts"][n]], positions)
+        com = T[:3, :3] @ m.center_mass + T[:3, 3]
+        bodies[n] = dict(mass_kg=float(m.volume * rho * 1e-9), center_mm=com.tolist())
+        if mirror_axis is not None:
+            posed = m.copy().apply_transform(T)
+            reflected = posed.copy().apply_transform(reflect)
+            shared = overlap(solid(posed), solid(reflected))
+            bodies[n]["unmatched_volume_fraction"] = max(
+                0.0, 1.0 - shared / posed.volume
+            )
+            bodies[n]["offset_mm"] = float(com[axis_index] - plane_mm)
+    mass = sum(b["mass_kg"] for b in bodies.values())
+    center = (
+        sum(b["mass_kg"] * np.array(b["center_mm"]) for b in bodies.values()) / mass
+    )
+    assembly = dict(mass_kg=mass, center_mm=center.tolist())
+    if mirror_axis is not None:
+        assembly.update(
+            mirror_axis=mirror_axis,
+            plane_mm=plane_mm,
+            offset_mm=float(center[axis_index] - plane_mm),
+        )
+    loads = []
+    for j in source["joints"]:
+        if j["type"] == "fixed":
+            continue
+        T = pose(paths[j["parent"]], positions)
+        axis = T[:3, :3] @ unit(vec(j["axis"]))
+        p = T[:3, :3] @ vec(j["origin_mm"]) + T[:3, 3]
+        force, moment = np.zeros(3), np.zeros(3)
+        for n, b in bodies.items():
+            if j in paths[plan["parts"][n]]:
+                f = g * b["mass_kg"]
+                force += f
+                moment += np.cross((vec(b["center_mm"]) - p) * 0.001, f)
+        loads.append(
+            dict(
+                joint=j["name"],
+                force_N=force.tolist(),
+                moment_Nm=moment.tolist(),
+                axial_force_N=float(force @ axis),
+                axial_moment_Nm=float(moment @ axis),
+            )
+        )
+    return dict(
+        bodies=bodies,
+        assembly=assembly,
+        loads=loads,
+        positions=positions,
+        scope="Gravity demand only at prescribed pose. Uniform effective density per part. No holding capacity inferred.",
+    )

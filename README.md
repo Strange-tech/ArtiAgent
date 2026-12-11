@@ -1,170 +1,67 @@
 # ArtiAgent
 
-ArtiAgent 是 SEAL 流水线里的"单物体铰接资产生成器"。给定一个物体描述（可选参考图、可选布局 box），它驱动一个 LLM 反复编辑 `model.py`（用 SDK 编写铰接物体），编译、质检，最终产出可用的 URDF + mesh 资产，并把结果记录到 `data/records/`。
+把已有虚拟关节转换为能装配、能沿目标轨迹运动、能限制额外运动的实体连接。也可以先从图片生成虚拟模型。两步都用 Blender 原生 Python 建模。宿主先从原件计算缺失约束、候选安装位置和尺寸区间。Codex 据此选择具体结构并编写 Blender 模型。宿主再独立检查、保存反例并记录每次修改。
 
-- 坐标系约定：**y-up / +z-forward**（+X 右、+Y 上、+Z 前/朝相机）。
-- 物体按"几何中心在原点 (0,0,0)"建模，放置变换（center + rpy）单独由下游应用。
-- 默认 provider：deepseek（模型 deepseek-flash）。
+## 按论文读代码
 
----
+| 先看哪里 | 回答什么问题 | 关键入口 |
+| --- | --- | --- |
+| [C1 合成](synthesis/README.md) | 原件已经限制了哪些运动，哪里还有空间加材料？ | [`analysis.py`](synthesis/analysis.py) 组织路径探测、安装位置搜索和机构排序。Agent 读取证据并写 `design.py` |
+| [C2 验证](verification/README.md) | 能否装入、走完目标行程，是否存在非预期运动或意外脱落？ | `compiler.py` 组织检查，`finite_motion/` 负责路径搜索、回放和适用条件下的上界 |
+| [C3 优化](optimization/README.md) | 哪些局部修改可以阻断反例，同时保住原有功能与外形？ | `counterexample.py` 提议修改，`refinement.py` 比较候选并检查退化 |
 
-## 本地柜门铰链用例
+[modeling](modeling/README.md) 运行隔离的 Blender，导出网格、URDF 和预览。[generation](generation/README.md) 连接 Codex CLI，冻结输入和验证条件。`main.py` 只启动命令行。`assets/` 存数据，`outputs/` 存每次独立运行。
 
-初始仓库保留一个带固定搁板和两扇平开门的柜体记录。[原始 CadQuery 模型](data/records/rec_hinged-cabinet-fixed-left-shelf_20261202_160007_334307_ce8a5685/revisions/rev_000001/model.py)可用于验证编译，也可以作为机构改造的编辑起点。
+Agent 读四份短指南，分别是[建模](skills/modeling.md)、[机构选择](skills/mechanism_design.md)、[制造检查](skills/fabrication.md)和[反例优化](skills/optimization.md)。可以直接写 `bpy` 和 `bmesh`，无需选模板或切换后端。
 
-在项目根目录安装依赖，再将保留的记录编译为 URDF 和网格。物化过程无需调用 LLM。
+实体设计阶段，Agent 按需查阅[关节分类](skills/references/joint_taxonomy.md)、[防脱](skills/references/retention_strategies.md)、[装配路径](skills/references/assembly_strategies.md)和 [FDM 尺寸与校准](skills/references/fdm_design_priors.md)。例如，转轮已有轴孔时，先检查它能否侧倾或沿轴滑出，再决定补支撑还是补止退。选型依据写入每个候选的 `plan.design`。
 
-```powershell
-python -m pip install -r requirements.txt
-python materialize_cli.py --record_id rec_hinged-cabinet-fixed-left-shelf_20261202_160007_334307_ce8a5685
+## 在本机运行
+
+在项目根目录执行。沿用本机 `artiagent` 环境即可。新环境需要安装 `requirements.txt`，运行 MCP 另需 `requirements-generation.txt`。Blender 单独安装，可用 `BLENDER_BIN` 指定可执行文件。目前原生建模依赖 macOS 的 `sandbox-exec`，缺少隔离时拒绝执行。可选的动力学和切片另需引擎及配置。
+
+```sh
+conda activate artiagent
+python -m pip install -r requirements.txt -r requirements-generation.txt
+python main.py --help
+mkdir -p outputs
+RUN=$(mktemp -d "$PWD/outputs/demo-XXXXXXXX")
+python -m generation.smoke "$RUN/smoke"
 ```
 
-启动新的生成任务时，入口会从 `scaffold.py` 创建根目录的工作文件 `model.py`。要从柜体原始记录开始编辑，可运行 `python main.py --edit rec_hinged-cabinet-fixed-left-shelf_20261202_160007_334307_ce8a5685 --task "<编辑要求>"`。`--placement-request` 需要同级 `BaseAgent` 的场景校验代码。
+这条离线示例无需模型账户。它通过 MCP 建一个双件转轴，做 C1 查询，编译两次并全量验证。预期能转动，也能沿轴滑脱，所以最终应为 `blocked`。末尾 JSON 给出报告、反例和交互预览。想读完整输入可打开 [examples/generation](examples/generation)。
 
-## 一、main.py 参数说明
+已有 URDF 时直接跳过图像生成。在同一个终端中把路径和关节名换成自己的。
 
-用法：`python main.py --task <text> [options]`
-
-| 参数 | 说明 |
-|---|---|
-| `--task <text>` | **必填**。用户请求，描述要生成的物体。 |
-| `--provider <name>` | LLM 提供方：`deepseek` \| `qwen`。默认取 `$PROVIDER` 或 `deepseek`。 |
-| `--model <id>` | 覆盖模型 id（优先级最高：`--model` > `{NAME}_MODEL` > `MODEL` > 默认）。 |
-| `--image <path>` | 可选的参考图片（需 provider 支持 vision）。有图时 structurer 会看图扩展 prompt。 |
-| `--emit-result <path>` | 把结果 JSON 写到指定路径。当前结构为 `{"asset_dir", "center", "dims", "rpy"}`：`asset_dir` 指向 record 目录，`center`/`rpy` 是放置变换（来自 `--box`，无 box 时为 `[0,0,0]`），`dims` 是实测自然尺寸。 |
-| `--box <cx,cy,cz>,<w,h,l>[,<rx,ry,rz>]` | 布局给的参考 box（**软约束**，不强制缩放）。`center`/`dims`/`rpy`，**rpy 单位是弧度**。物体按自然尺寸建模；编译时 harness 会报告 `<box_delta>`（尺寸/位置差）+ `<orientation_check>`（轴排列分析，检测是否被放倒/转错轴），由 LLM 判断尺寸与姿态是否可接受。 |
-| `--structure <mode>` | 何时把 prompt 展开成 design brief：`always` \| `auto` \| `never`。默认 `auto`（≤8 词的 prompt 才展开）。 |
-| `--max-rounds <n>` | 最大 agent 轮数，默认 100。传 `unlimited`（或 `0`）表示不限制。 |
-| `--edit <record_id>` | 基于已有 record 进行编辑（fork 其 model.py 作为起点）。 |
-| `--reason <mode>` | 配合 `--edit`：`creation`（默认）或 `fix_bugs`（把这次编辑蒸馏成可复用 skill）。 |
-| `-c <session_id>` | 恢复之前的 session。 |
-| `-restore <path>` | 从 `.trash/` 恢复一个备份的 model.py。 |
-| `--review` | 运行结束后对该 session 跑自改进 reviewer。 |
-
-### 环境变量
-
-| 变量 | 说明 |
-|---|---|
-| `PROVIDER` | 默认 provider（`deepseek`）。 |
-| `OPENAI_API_KEY` | DeepSeek 的 API key。 |
-| `DASHSCOPE_API_KEY` | Qwen 的 API key。 |
-| `DEEPSEEK_MODEL` / `QWEN_MODEL` | 各 provider 的模型覆盖。 |
-| `MODEL` | 通用模型覆盖（仅 DeepSeek）。 |
-| `DEEPSEEK_BASE_URL` / `QWEN_BASE_URL` | 各 provider 的 endpoint 覆盖。 |
-| `OPENAI_BASE_URL` | DeepSeek endpoint 覆盖（向后兼容）。 |
-
----
-
-## 二、目录 / 文件说明
-
-### 根目录
-
-| 路径 | 说明 |
-|---|---|
-| `main.py` | 入口：解析参数、装配 agent、跑 LLM 循环、落 record。 |
-| `model.py` | **工作文件**，LLM 反复编辑的就是它。约定定义 `build_object_model()` 并赋给模块级 `object_model`。 |
-| `scaffold.py` | `model.py` 的初始模板（`ensure_model_scaffold` 用它重置）。 |
-| `basic_tools.py` | 基础工具：`read_file` / `write_file` / `edit_file` / `list_files` / `bash`，以及共享常量与辅助函数（`WORK_DIR`、`TRASH_DIR`、`MODEL_FILENAME`、`tail`、`backup_if_exists`、`restore` 等）。 |
-| `tools/` | 领域工具，每个工具一个文件：`compile.py`（`CompileModelTool`，含 `--box` 的 `<box_delta>` 差值 + `<orientation_check>` 朝向检测）、`probe.py`（`ProbeModelTool`）、`swept_bbox.py`（`SweptBboxTool`）、`find_examples.py`（`FindExamplesTool`）。 |
-| `provider.py` | LLM provider 配置（deepseek / qwen 的默认模型、base_url、api_key_env）。 |
-| `materialize_cli.py` | 把某个 record 的 model.py 重新编译物化成 `model.urdf` + meshes，可导出到指定目录。 |
-| `viewer.py` | 本地 asset viewer（从 BaseAgent 的 room_viewer 复制改造）：默认加载 `assets/10_assets_only_text/*.json` 逐个渲染；用 `--config` 可同时渲染布局 box（layout）+ 多个 asset（用于 `--box` 结果检查），带网格 + 坐标轴。 |
-| `budget.py` / `compression.py` / `memory.py` / `session_layer.py` / `subagent_layer.py` / `skill_layer.py` / `registry_layer.py` | 框架支撑：预算、上下文压缩、记忆、session、subagent、skill、工具注册。 |
-| `smoke_compile.py` | 编译冒烟测试。 |
-| `README.md` | 本文件。 |
-
-### `agent/`
-
-| 路径 | 说明 |
-|---|---|
-| `compiler.py` | 编译核心：`compile_urdf_report_maybe_timeout`（执行 model.py → 建 object_model → 导出 URDF XML，带超时保护）。 |
-| `bbox.py` | `compute_model_swept_bbox`（joint-range swept 包围盒）与 `compute_zero_pose_bbox`（零姿态静态包围盒，供 `--box` 朝向检测用）。 |
-| `persistence.py` | record 的写入/物化（`write_success_record`、`materialize_record`）。 |
-| `structurer.py` | 把 terse prompt 展开成 design brief。 |
-| `feedback.py` | 编译结果格式化（`render_compile_signals`）。 |
-| `prompts/` | prompt 文件（`designer_system_prompt_*.txt` 等，含坐标系约定）。 |
-
-### `sdk/`
-
-model.py 作者使用的公开 SDK。
-
-| 路径 | 说明 |
-|---|---|
-| `sdk/v0/` | 公开 API 入口（`ArticulatedObject`、`mesh_from_cadquery`、`fit_to_box` 等 re-export）。 |
-| `sdk/_core/v0/` | 核心实现（articulated object、URDF export、fit_to_box、swept_bounding_box、mesh 等）。 |
-| `sdk/_extensions/` | 扩展，主要是 CadQuery。 |
-| `sdk/_extensions/cadquery/v0/cadquery.py` | **CadQuery 扩展，OBJ 保存功能就在这里**：`mesh_from_cadquery` → `export_cadquery_mesh` → `_tessellate_cadquery_shape`（三角化 + **z-up→y-up 转换**）→ `_write_obj`（把顶点/面写成 `.obj`）。 |
-| `sdk/_core/v0/fit_to_box.py` | `fit_to_box`（现为 **no-op**，旧的等比缩放逻辑已废弃，改为编译期 box 差值反馈）。 |
-| `sdk/_core/v0/swept_bounding_box.py` | `joint_range_bounding_box`（关节全运动范围的 swept AABB）。 |
-| `sdk/_docs/` / `sdk/_examples/` | SDK 文档 / 示例（LLM 会 read_file 参考）。 |
-
-### `storage/`
-
-| 路径 | 说明 |
-|---|---|
-| `layout.py` | 存储布局（records / cache / revisions 等路径）。 |
-| `records.py` / `revisions.py` | record 与 revision 的读写。 |
-| `materialize.py` | 物化路径/摘要。 |
-
-### 其它目录
-
-| 路径 | 说明 |
-|---|---|
-| `data/` | 运行时数据（gitignore）：`data/records/`（record）、`data/cache/record_materialization/`（物化的 model.urdf + meshes）。 |
-| `assets/` | 生成的资产导出（如 `assets/10_assets_only_text/`）。 |
-| `input/` | 输入参考图片。 |
-| `test/` | 测试脚本：`10_assets_only_text.sh`（无 box 批量生成）、`10_assets_with_box.py`（带 `--box` 批量生成 + 生成 viewer 配置）、`postprocess_10.py`（后处理）、`make_asset_jsons.py`（写 asset 结果 JSON）。 |
-| `articraft/` | Articraft 相关（`values.py`，record 来源/值）。 |
-
----
-
-## 三、viewer 使用示例
-
-ArtiAgent 自带一个本地资产查看器 `viewer.py`（从 BaseAgent 的 room_viewer 复制改造）。默认只加载 `assets/10_assets_only_text/*.json`；带 `--config` 时能同时渲染布局 box 与多个 asset。
-
-### 启动
-
-```bash
-cd /mnt/sda/johnli/SEAL/ArtiAgent
-python3 viewer.py --port 8766
+```sh
+python main.py prepare /path/to/model.urdf --work "$RUN/source"
+python main.py query "$RUN/source" '{"domain":"source","op":"local_geometry","joint":"pivot","radius_mm":12}'
 ```
 
-（`--port` 可换成任意空闲端口，默认 8000。）
+`prepare` 输出关节名、源网格、`design.py` 和初始 `plan.json`。初始文件还需要实体连接和装配计划。开发时可以修改这两个文件，再运行 `python main.py compile "$RUN/source"` 和 `python main.py verify "$RUN/source"`。正式实验请按[受限实验指南](generation/README.md)先冻结输入。训练或对比时保持相同的测试、预算和许可区域。
 
-### 打开
+## 在建模前查看 C1
 
-浏览器访问 `http://<服务器IP>:8766/`（本机就是 `http://localhost:8766/`）。
+按[受限实验指南](generation/README.md)对实体任务执行 `freeze`，系统会自动把逐关节分析写入会话的 `seed/synthesis.json`。假设实体会话目录是 `$R/physical`，可以离线重算并查看结果。
 
-### 怎么看 / 怎么操作
-
-- **左侧竖直列表**：列出所有资产，**点击某个物体**就在右侧单独渲染它。
-- **旋转 / 缩放 / 平移**：鼠标左键拖拽旋转，滚轮缩放，右键拖拽平移（OrbitControls）。
-- **坐标系参照**：XOZ 水平网格平面 + 三色坐标轴，**X 红 = 右、Y 绿 = 上、Z 蓝 = 前**；轴和网格会随当前物体尺寸自适应。
-- **关节动画**：右上角 "Animate joints" 按钮切换铰接关节的动画（抽屉、灯臂、时钟指针等）。
-- 左下角图例显示当前物体的名字、links/joints 数量、实测尺寸（dims）。
-
-### 截图示例
-
-![viewer example](../images/example.png)
-
----
-
-## 四、带 `--box` 的批量生成与查看
-
-`test/10_assets_with_box.py` 复用 `10_assets_only_text.sh` 的 10 个物体，给每个物体一个 `--box` 约束批量生成，并把结果写成 viewer 可读的 `scene.json`（layout=10 个 box + arti=10 个 asset）。
-
-```bash
-# 用 layout conda 环境跑（main.py 依赖 cadquery / manifold3d）
-cd /mnt/sda/johnli/SEAL/ArtiAgent
-~/miniconda3/envs/layout/bin/python test/10_assets_with_box.py                      # 只生成 + 写 scene.json
-~/miniconda3/envs/layout/bin/python test/10_assets_with_box.py --view --port 8770   # 生成完直接起 viewer
+```sh
+python main.py synthesize "$R/physical/seed"
+python main.py synthesize "$R/physical/seed" --joint pivot
+python main.py synthesize "$R/physical/seed" --full
 ```
 
-（`--box` 的尺寸/位置硬编码在脚本顶部的 `ITEMS` 里，可自行编辑；`--dry-run` 只打印命令不调 LLM。）
+把 `pivot` 换成实际关节名。也可以传入已有候选目录，按该目录的许可区域重新分析原始几何。命令不修改模型、不调用 Codex。分析方法和适用条件见 [C1 说明](synthesis/README.md)。
 
-启动后浏览器打开 `http://<服务器IP>:8770/`，即可看到 10 个半透明蓝色 box + 10 个摆放在各自 box 内的 asset，检查生成物是否贴合参考 box、有没有被放倒。生成过程中 `compile_model` 会输出 `<orientation_check>`（轴排列分析），用于在生成时检测并纠正被放倒/转错轴的姿态。
+受限 Codex 通过 `manual()` 和 `generation(action="inputs", arguments={})` 获得摘要。需要证据时调用 `joint_analysis(joint="pivot")`，也可使用独立的带类型查询工具。原有 `generation(action="query", ...)` 仍可用。
 
-### 截图示例
+## 如何解释结果
 
-![with box](../images/with_box.png)
+受限实体会话的 `compile` 和 `verify` 会尝试在候选实体上回放 C1 发现的偏离和越界路径。回放按声明归属刚性分组，只提供诊断线索。路径仍通畅时可以据此启动 C3 局部修改。回放本身不会改模型，也不会自动启动优化。
 
+只改计划可以复用未变化的几何。任意 Python 代码或输入网格改变时，保守地重建各件。最终 `verify` 跳过增量缓存。报告里的通过只覆盖实际执行的检查。搜索未发现偏移不能证明上界，规定运动无碰撞也不能保证连接可靠。材料、配合、负载、切片和实物验证分别报告。
+
+## 迁移与开发
+
+旧入口统一改用 `python main.py`。旧会话绑定了原程序和文档的指纹，保留原记录，新实验从原始 URDF 或图片重新冻结。旧建模脚本需要转换为原生 Python。旧实现可通过 Git 历史查看。实验数据、构建产物和单独维护的 Overleaf 工作树保存在本地。
+
+回归测试用 `python -m unittest discover -s test -v`。测试包括隔离边界、C1 查询、C2 失败案例与 C3 修复。请同时查看跳过项和未验证属性。

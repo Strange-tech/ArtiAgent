@@ -1,0 +1,53 @@
+{
+  "steps": 700,
+  "bodies": {
+    "table": {
+      "fixed": true,
+      "origin_mm": [
+        0,
+        0,
+        -5
+      ],
+      "shapes": [
+        {
+          "type": "box",
+          "half_size_mm": [
+            50,
+            50,
+            5
+          ]
+        }
+      ]
+    },
+    "slider": {
+      "origin_mm": [
+        0,
+        0,
+        7
+      ],
+      "shapes": [
+        {
+          "type": "box",
+          "half_size_mm": [
+            10,
+            8,
+            5
+          ],
+          "friction": [
+            0.45,
+            0.001,
+            0.0001
+          ]
+        }
+      ],
+      "wrench_N_Nm": [
+        0.005,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArtiAgent · Assembly</title>
+<style>
+body{margin:0;background:#f3f6f8;color:#19334a;font:15px system-ui}main{display:flex;flex-wrap:wrap}aside{padding:22px;flex:1;min-width:230px}canvas{width:min(70vw,100%);height:95vh;touch-action:none;cursor:grab}label{display:block;margin:12px 0}input[type=range]{width:100%;accent-color:#087977}small{color:#486174}button{padding:6px 15px} @media(max-width:750px){canvas{width:100%;height:53vh}}
+</style>
+<main><canvas></canvas><aside><h2>Assembly</h2><small>Prescribed motion only · Drag to orbit · Scroll to zoom</small><section></section><button>Reset</button><h3>Visible parts</h3><div></div></aside></main>
+<script>
+const scene=__DATA__,canvas=document.querySelector('canvas'),gl=canvas.getContext('webgl',{antialias:true}),q=new Map();
+if(!gl){document.querySelector('aside').textContent='WebGL required';throw Error('WebGL unavailable')}
+const program=gl.createProgram();
+function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s)}
+shader(gl.VERTEX_SHADER,'attribute vec3 p,n;uniform mat3 R;uniform vec3 t,scale;varying float light;void main(){gl_Position=vec4((R*p+t)*scale,1.);light=.42+.56*max(dot(R*n,normalize(vec3(-.4,.8,.6))),0.);}');
+shader(gl.FRAGMENT_SHADER,'precision mediump float;varying float light;uniform vec3 color;void main(){gl_FragColor=vec4(color*light,1.);}');
+gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.clearColor(.95,.966,.977,1);
+const add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,k)=>a.map(x=>x*k),sub=(a,b)=>add(a,mul(b,-1)),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>a.map((_,i)=>a[(i+1)%3]*b[(i+2)%3]-a[(i+2)%3]*b[(i+1)%3]),rot=(p,a,t)=>add(add(mul(p,Math.cos(t)),mul(cross(a,p),Math.sin(t))),mul(a,dot(a,p)*(1-Math.cos(t)))),U=k=>gl.getUniformLocation(program,k);
+function control(parent,type){let l=document.createElement('label'),e=document.createElement('input'),s=document.createElement('span');e.type=type;document.querySelector(parent).append(l);l.append(e,s);return [e,s]}
+for(let j of scene.joints.filter(j=>j.type!='fixed')){let [e,s]=control('section','range');e.min=j.limits[0];e.max=j.limits[1];e.step='any';e.value=0;q.set(j.name,e);e.update=()=>s.textContent=j.name+'   '+(j.type=='prismatic'?Number(e.value).toFixed(2)+' mm':(e.value*180/Math.PI).toFixed(1)+'°');e.update();e.oninput=()=>{e.update();draw()}}
+for(let p of scene.parts){let [e,s]=control('div','checkbox');s.textContent=p.name;e.checked=true;e.onchange=draw;p.show=e;let b=Uint8Array.from(atob(p.data),x=>x.charCodeAt(0));p.count=b.length/24;p.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);gl.bufferData(gl.ARRAY_BUFFER,b,gl.STATIC_DRAW)}
+let yaw=-.45,pitch=-1.22,zoom=1;
+function world(p,chain){for(let j of [...chain].reverse()){if(j.type=='fixed')continue;let v=Number(q.get(j.name).value),a=j.axis,o=j.origin_mm;p=j.type=='prismatic'?add(p,mul(a,v)):add(o,rot(sub(p,o),a,v))}return rot(rot(sub(p,scene.center),[0,0,1],yaw),[1,0,0],pitch)}
+function draw(){canvas.width=Math.max(1,canvas.clientWidth*devicePixelRatio);canvas.height=Math.max(1,canvas.clientHeight*devicePixelRatio);gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let r=scene.radius,k=zoom*Math.min(canvas.width,canvas.height)/r;gl.uniform3fv(U('scale'),[k/canvas.width,k/canvas.height,-.05/r]);
+scene.parts.forEach((p,i)=>{if(!p.show.checked)return;let f=x=>world(x,p.chain),t=f([0,0,0]);gl.uniform3fv(U('t'),t);gl.uniformMatrix3fv(U('R'),false,[[1,0,0],[0,1,0],[0,0,1]].flatMap(x=>sub(f(x),t)));gl.uniform3fv(U('color'),[[.46,.65,.76],[.12,.68,.63],[.96,.65,.34],[.73,.77,.84]][i%4]);gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);['p','n'].forEach((name,j)=>{let a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,24,j*12)});gl.drawArrays(gl.TRIANGLES,0,p.count)})}
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw+=e.movementX*.01;pitch+=e.movementY*.01;draw()}};canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.1,Math.min(12,zoom*Math.exp(-.001*e.deltaY)));draw()};document.querySelector('button').onclick=()=>{yaw=-.45;pitch=-1.22;zoom=1;for(let e of q.values()){e.value=0;e.update()}for(let p of scene.parts)p.show.checked=true;draw()};window.onresize=draw;draw();
+</script>

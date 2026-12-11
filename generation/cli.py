@@ -1,0 +1,484 @@
+"""ArtiAgent CAD and verification tools. Only generate launches a model client."""
+
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+
+def payload(value):
+    return json.loads(sys.stdin.read() if value == "-" else value)
+
+
+def emit(obj):
+    print(json.dumps(obj, ensure_ascii=False, allow_nan=False))
+
+
+def summarize(report, verified):
+    from verification.validation import blockers
+
+    issues = blockers(report)
+    counts = Counter((c["stage"], c["status"]) for c in report["checks"])
+    if issues:
+        verdict = "blocked"
+    elif report["status"] != "success":
+        verdict = "incomplete"
+    elif verified:
+        verdict = "validated"
+    else:
+        verdict = "needs_full_verification"
+    return dict(
+        report=str(Path(report["directory"]) / "report.json"),
+        status=report["status"],
+        print_ready=False,
+        physical_simulation=report.get("physical_simulation", {"status": "unknown"}),
+        automatic_checks=verdict,
+        independent_c2=report.get("independent_c2"),
+        scope="Declared automatic checks only. Review unknowns and physical tests separately.",
+        cache=report.get("cache"),
+        missing=report.get("missing_parts", []),
+        checks={f"{s}/{v}": n for (s, v), n in counts.items()},
+        blockers=[
+            {
+                k: c[k]
+                for k in (
+                    "stage",
+                    "part",
+                    "parts",
+                    "joint",
+                    "reason",
+                    "error",
+                    "sampled_min_mm",
+                    "location_mm",
+                    "required_mm",
+                    "no_flat_contact",
+                    "missing",
+                    "minimum_surface_gap_mm",
+                    "bad_bounds_mm",
+                    "state",
+                )
+                if k in c
+            }
+            for c in issues
+        ],
+        views=[
+            r.get("image", r.get("visual_error"))
+            for r in report.get("visual_feedback", [])
+        ],
+    )
+
+
+def calculate(op, data):
+    from synthesis.parameters import bearing, journal_fit
+    from verification.mobility import mobility
+    from verification.physics import trial
+
+    if op == "simulate":
+        return trial(data)
+    return {"fit": journal_fit, "bearing": bearing, "mobility": mobility}[op](**data)
+
+
+def run(args):
+    if args.command == "c2-step-range":
+        from verification.step_range import audit
+
+        result = audit(args.design, horizon=args.horizon)
+        emit(result)
+        return 1 if result.get("witness") else 2  # Finite search alone gives no global upper bound.
+    if args.command == "serve-step-review":
+        from optimization.step_review import serve
+        serve(args.directory)
+        return 0
+    if args.command == "refine-step-stop":
+        from optimization.step_refinement import refine
+
+        paths = []
+        for filename in args.replay:
+            path = json.loads(filename.read_text())["path"]
+            if any(len(p) != 4 for p in path):
+                raise ValueError("Replay vertices must be [degrees, dx, dy, dz] in mm")
+            paths.append(path)
+        result = refine(args.design, args.output, paths, args.translation_mm, args.tilt_deg, args.selection)
+        emit(result)
+        return 0 if result["status"] in ("repaired_in_tested_domain", "awaiting_review") else 2
+    if args.command in ("c2-audit", "c2-compare"):
+        options = dict(
+            seeds=args.seeds,
+            budget=args.budget,
+            attempts=args.attempts,
+            tolerance_mm=args.tolerance_mm,
+            hard_stops=args.hard_stops,
+        )
+        if args.command == "c2-compare":
+            from verification.comparison import compare
+
+            emit(compare(args.index, args.output, args.workers, **options))
+            return 0
+        from verification.independent import audit
+
+        result = audit(args.seed_dir, args.build, args.output, **options)
+        emit(result)
+        return {"fail": 1, "unknown": 2}.get(result["status"], 0)
+    if args.command == "benchmark":
+        from verification.finite_motion.benchmark import batch
+
+        report = batch(
+            args.dataset,
+            args.work,
+            args.tolerance_mm,
+            args.budget,
+            args.seed,
+            args.baseline,
+        )
+        emit(report)
+        return int(
+            bool(
+                report["errors"]
+                or report["counts"].get("error")
+                or report["metric"].get("fail")
+            )
+        )
+    if args.command == "benchmark-build":
+        from verification.finite_motion.benchmark import benchmark_build
+
+        emit(
+            benchmark_build(args.build, args.output, payload(args.json), args.baseline)
+        )
+        return 0
+    if args.command == "pose-error":
+        from verification.finite_motion.pose_error import pose_error
+
+        emit(pose_error(**payload(args.json)))
+        return 0
+    if args.command in ("bearing", "mobility", "simulate"):
+        emit(calculate(args.command, payload(args.json)))
+        return 0
+    if args.command in (
+        "coupled",
+        "play",
+        "search",
+        "replay",
+        "locality",
+        "coverage",
+        "bound",
+        "physical",
+        "retention_path",
+        "disassembly",
+        "order",
+        "preview",
+        "gravity",
+        "contacts",
+    ):
+        from verification.analysis import analyze
+
+        result = analyze(args.work.resolve(), args.command, payload(args.json))
+        emit(result)
+        return {"fail": 1, "unknown": 2}.get(result.get("status"), 0)
+    if args.command in ("freeze", "call", "serve", "generate", "review"):
+        from generation.session import call, init
+
+        root = args.session.resolve()
+        if args.command == "freeze":
+            if args.virtual and args.source:
+                raise ValueError("Virtual mode takes no prepared input")
+            if not args.virtual and not (args.source and args.contract):
+                raise ValueError("Provide --source and --contract or --virtual")
+            emit(
+                init(
+                    root,
+                    args.source,
+                    json.loads(args.contract.read_text()) if args.contract else None,
+                )
+            )
+        elif args.command == "review":
+            from generation.session import review
+
+            emit(review(root, args.anchor, args.head))
+        elif args.command == "call":
+            emit(call(root, args.anchor, args.action, payload(args.json)))
+        elif args.command == "serve":
+            from generation.server import serve
+
+            serve(root, args.anchor)
+        else:
+            from generation.launch import launch
+
+            result = launch(root, args.anchor, args.prompt, args.image, acceptance=args.acceptance)
+            emit(result)
+            return result["exit_code"]
+        return 0
+    if args.command == "fit":
+        from synthesis.parameters import journal_fit
+
+        result = journal_fit(**payload(args.json))
+        emit(result)
+        return 0 if result["feasible"] else 1
+    if args.command == "prepare":
+        from synthesis.source import ROOT, prepare
+
+        path = Path(args.source)
+        if not path.is_file():
+            if path.name != args.source or args.source in (".", ".."):
+                raise ValueError("Expected a record ID or existing mesh URDF")
+            path = (
+                ROOT / "data/cache/record_materialization" / args.source / "model.urdf"
+            )
+        work = args.work.resolve()
+        meta = prepare(path, work)
+        emit(
+            dict(
+                work=str(work),
+                source=str(path.resolve()),
+                joints=[j["name"] for j in meta["joints"]],
+                source_quality=json.loads((work / "source_quality.json").read_text()),
+            )
+        )
+        return 0
+    if args.command == "author":
+        from modeling.blender import build
+
+        emit(
+            build(
+                args.out.resolve(),
+                args.model.read_text(),
+                json.loads(args.spec.read_text()),
+                "bpy",
+            )
+        )
+        return 0
+    w = args.work.resolve()
+    if not (w / "source.json").is_file():
+        raise ValueError("Expected a prepared fabrication workspace with source.json")
+    if args.command == "synthesize":
+        from synthesis.analysis import analyze, select, summary
+
+        report = analyze(w)
+        emit(
+            select(report, args.joint)
+            if args.joint
+            else report if args.full else summary(report)
+        )
+        return 0
+    if args.command == "preflight":
+        from verification.preflight import screen
+
+        if args.output:
+            from verification.revalidate import stage
+
+            w = stage(w, args.output.resolve(), repair=True)
+        result = screen(w)
+        emit(dict(work=str(w), **result))
+        return {"pass": 0, "fail": 1, "unknown": 2}[result["status"]]
+    if args.command == "query":
+        from synthesis.geometry_query import query
+
+        value = payload(args.json)
+        if isinstance(value, dict):
+            emit(query(w, value))
+            return 0
+        if not isinstance(value, list) or not value:
+            raise ValueError("Expected a query object or a nonempty array")
+        failures = 0
+        solids = {}
+        for index, item in enumerate(value):
+            try:
+                if not isinstance(item, dict):
+                    raise ValueError("Expected an object")
+                emit(dict(index=index, result=query(w, item, solids=solids)))
+            except (ValueError, TypeError, KeyError, OSError, RuntimeError) as exc:
+                failures += 1
+                emit(dict(index=index, error=str(exc)))
+        return int(bool(failures))
+    if args.command == "status":
+        report = json.loads((w / "report.json").read_text())
+        summary = summarize(report, False)
+        summary["automatic_checks"] = "historical_only"
+        emit(summary)
+        return 0
+    from verification.validation import evaluate
+
+    full = args.command == "verify"
+    report = evaluate(w, full=full, visual=not args.no_views)
+    summary = summarize(report, full)
+    emit(summary)
+    if summary["blockers"]:
+        return 1
+    return 2 if report["status"] == "incomplete" else 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    a = sub.add_parser("c2-step-range", help="Find opening-stop bypasses in a world-X STEP hinge scene")
+    a.add_argument("design", type=Path)
+    a.add_argument("--horizon", type=float, default=180.)
+    a = sub.add_parser("refine-step-stop", help="Run STEP C2, local C3 stop repair, and independent C2 replay")
+    a.add_argument("design", type=Path)
+    a.add_argument("output", type=Path)
+    a.add_argument("--replay", action="append", type=Path, default=[])
+    a.add_argument("--translation-mm", type=float, default=.8)
+    a.add_argument("--tilt-deg", type=float, default=.5)
+    a.add_argument("--selection", choices=("auto","review"), default="auto")
+    a = sub.add_parser("serve-step-review", help="Expose a prepared STEP repair comparison over stdio MCP")
+    a.add_argument("directory", type=Path)
+    a = sub.add_parser(
+        "fit", help="Size a cylindrical bore using measured diameter errors"
+    )
+    a.add_argument(
+        "json",
+        help="JSON with shaft_mm, gap_mm (radial interval), shaft_error_mm and bore_error_mm (signed diameter intervals), optional max_bore_mm. Use - for stdin.",
+    )
+    a = sub.add_parser(
+        "prepare", help="Prepare a record ID or mesh URDF for joint design"
+    )
+    a.add_argument("source")
+    a.add_argument("--work", type=Path, required=True)
+    a = sub.add_parser(
+        "synthesize",
+        help="Recompute source C1 analysis in a seed or candidate directory without changing files",
+    )
+    a.add_argument("work", type=Path)
+    details = a.add_mutually_exclusive_group()
+    details.add_argument("--joint", help="Full evidence for one movable joint")
+    details.add_argument("--full", action="store_true", help="All evidence")
+    a = sub.add_parser(
+        "preflight", help="Inspect a source and frozen edit region before synthesis"
+    )
+    a.add_argument("work", type=Path)
+    a.add_argument(
+        "--output", type=Path, help="Stage bounded seam repairs in a new workspace"
+    )
+    for command in ("c2-audit", "c2-compare"):
+        a = sub.add_parser(command, help="Independent C2 checks on frozen geometry")
+        if command == "c2-audit":
+            a.add_argument(
+                "seed_dir", type=Path, help="Original source, edit region and inputs"
+            )
+            a.add_argument(
+                "build", type=Path, help="Saved build with plan and part STLs"
+            )
+        else:
+            a.add_argument(
+                "index", type=Path, help="Archive with one evaluation.json per case"
+            )
+            a.add_argument("--workers", type=int, default=3)
+        a.add_argument("--output", type=Path, required=True)
+        a.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
+        a.add_argument("--budget", type=int, default=8000)
+        a.add_argument("--attempts", type=int, default=180)
+        a.add_argument("--tolerance-mm", type=float, default=1.0)
+        a.add_argument("--hard-stops", action="store_true")
+    a = sub.add_parser(
+        "benchmark",
+        help="Check local Articraft URDF archives without generating models",
+    )
+    a.add_argument("dataset", type=Path)
+    a.add_argument("--work", type=Path, required=True)
+    a.add_argument("--tolerance-mm", type=float, default=1.0)
+    a.add_argument("--budget", type=int, default=16000)
+    a.add_argument("--seed", type=int, default=0)
+    a.add_argument(
+        "--baseline",
+        action="store_true",
+        help="Also run the more expensive legacy 54 probes",
+    )
+    a = sub.add_parser(
+        "benchmark-build", help="Search and replay a saved build without modifying it"
+    )
+    a.add_argument("build", type=Path)
+    a.add_argument("json")
+    a.add_argument("--output", type=Path, required=True)
+    a.add_argument("--baseline", action="store_true")
+    a = sub.add_parser("pose-error", help="Single-pose common-angle numerical error")
+    a.add_argument("json")
+    a = sub.add_parser("author", help="Build a native bpy model in the isolated worker")
+    a.add_argument("model", type=Path)
+    a.add_argument("spec", type=Path)
+    a.add_argument("--out", type=Path, required=True)
+    for name, desc in (
+        ("query", "Probe geometry or render views"),
+        ("status", "Read historical report only"),
+        ("compile", "Incremental fabrication checks"),
+        ("verify", "Uncached final checks"),
+    ):
+        a = sub.add_parser(name, help=desc)
+        a.add_argument("work", type=Path)
+        if name == "query":
+            a.add_argument(
+                "json", help="JSON object, array for JSONL batch output, or - for stdin"
+            )
+        if name in ("compile", "verify"):
+            a.add_argument(
+                "--no-views", action="store_true", help="Skip diagnostic images"
+            )
+    for name, desc in dict(
+        contacts="Extract planar contact constraints",
+        gravity="Static gravity loads from assembled meshes",
+        bearing="Rank two-guide dimensions",
+        mobility="Test a supplied contact cone",
+        simulate="Run explicit MuJoCo contact proxies",
+        coupled="Check simultaneous joint paths",
+        play="Search for off-axis motion",
+        search="Search reachable multi-segment hinge deviations",
+        coverage="Check a reachable traversal with bounded tracking error",
+        bound="Enclose reachable hinge motion with validated material balls",
+        physical="Evaluate coverage, play, and independent connector retention",
+        retention_path="Check passive operational retention. Use physical for cyclic trials",
+        disassembly="Probe deliberate connector removal independently of retention",
+        locality="Check whether a verified violating path survives bounded local edits",
+        replay="Recheck a relative path on the current assembly",
+        order="Search assembly sequences",
+        preview="Offline articulated WebGL viewer",
+    ).items():
+        a = sub.add_parser(name, help=desc)
+        if name in (
+            "coupled",
+            "play",
+            "search",
+            "replay",
+            "locality",
+            "coverage",
+            "bound",
+            "physical",
+            "retention_path",
+            "disassembly",
+            "order",
+            "preview",
+            "gravity",
+            "contacts",
+        ):
+            a.add_argument("work", type=Path)
+        a.add_argument("json", nargs="?", default="{}")
+    a = sub.add_parser("freeze", help="Host creates a new anchored experiment")
+    a.add_argument("session", type=Path)
+    a.add_argument("--source", type=Path)
+    a.add_argument("--contract", type=Path)
+    a.add_argument("--virtual", action="store_true")
+    for name in ("call", "serve", "generate", "review"):
+        a = sub.add_parser(
+            name,
+            help={
+                "review": "Check session hashes and current verification",
+                "call": "Local generation action",
+                "serve": "Run restricted MCP server",
+                "generate": "Run Codex CLI with restricted tools (uses your account)",
+            }[name],
+        )
+        a.add_argument("session", type=Path)
+        a.add_argument("anchor")
+        if name == "review":
+            a.add_argument("--head")
+        if name == "call":
+            a.add_argument("action")
+            a.add_argument("json", nargs="?", default="{}")
+        if name == "generate":
+            a.add_argument("--acceptance", choices=("fabrication", "joint-function"), default="fabrication",
+                           help="Use strict fabrication checks or a Codex judgment of joint function")
+            a.add_argument("prompt")
+            a.add_argument("--image", type=Path)
+    try:
+        return run(parser.parse_args(argv))
+    except (OSError, ValueError, TypeError, RuntimeError, KeyError, ImportError) as exc:
+        emit(dict(error=str(exc)))
+        return 1

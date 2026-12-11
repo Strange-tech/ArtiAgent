@@ -1,1 +1,0 @@
-"""Canonical shared SDK implementation."""

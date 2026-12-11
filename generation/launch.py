@@ -1,0 +1,168 @@
+"""Start a separate Codex generation run without changing user-wide settings."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from .session import ROOT, review, audit, key, read, code, tree, digest
+from .typed_tools import MCP_TOOLS
+
+
+def command(root, anchor, directory, prompt, image=None):
+    env = {
+        k: os.environ[k]
+        for k in (
+            "BLENDER_BIN",
+            "ARTIAGENT_MUJOCO_PYTHON",
+            "BAMBU_STUDIO_BIN",
+            "BAMBU_MACHINE_JSON",
+            "BAMBU_PROCESS_JSON",
+            "BAMBU_FILAMENT_JSON",
+        )
+        if k in os.environ
+    }
+    server = dict(
+        command=sys.executable,
+        args=["-m", "main", "serve", str(root.resolve()), anchor],
+        cwd=str(ROOT),
+        required=True,
+        tools={name: {"approval_mode": "approve"} for name in MCP_TOOLS},
+        tool_timeout_sec=3600,
+        env=env,
+    )
+
+    def toml(v):
+        if isinstance(v, dict):
+            return "{" + ",".join(k + "=" + toml(x) for k, x in v.items()) + "}"
+        return json.dumps(v)
+
+    cmd = [
+        "codex",
+        "-a",
+        "never",
+        "exec",
+        "--ignore-user-config",
+        "--ephemeral",
+        "--json",
+        "--skip-git-repo-check",
+        "--sandbox",
+        "read-only",
+        "--disable",
+        "shell_tool",
+        "--disable",
+        "unified_exec",
+        "--disable",
+        "multi_agent",
+        "--disable",
+        "multi_agent_v2",
+        "--disable",
+        "view_image",
+        "--disable",
+        "goals",
+        "-c",
+        'web_search="disabled"',
+        "-C",
+        str(directory),
+        "-c",
+        "mcp_servers.artiagent=" + toml(server),
+    ]
+    if image:
+        cmd.extend(["--image", str(image.resolve()), "--"])
+    from .control import enabled
+
+    if enabled(root):
+        return cmd + [
+            "Use only the ArtiAgent MCP tools. Read manual and inputs first. This is the C2-only condition. Use basic geometry queries and compile feedback, then revise independently. Never use shell, patches, external resources or earlier experiments. "
+            + prompt
+        ]
+    return cmd + [
+        "Use only the ArtiAgent MCP tools. Read manual first. For fabrication read generation(action='inputs', arguments={}) and use joint_analysis for details. Prefer named typed tools for measurements. Never use shell, patches, other tools, earlier experiments or external code. Report missing capabilities. "
+        + prompt
+    ]
+
+
+def has_new_actions(root, before):
+    """Count only generation calls in the audited suffix for this launch."""
+    if audit(root) == before:
+        return False
+    started = before is None
+    with (root / "audit.jsonl").open() as stream:
+        for line in stream:
+            event = json.loads(line)
+            if started and event["op"] != "manual":
+                return True
+            if event["hash"] == before:
+                started = True
+    if not started:
+        raise ValueError("Prior audit head missing from the session")
+    return False
+
+
+def launch(root, anchor, prompt, image=None, *, acceptance="fabrication"):
+    m = read(root / "manifest.json")
+    if key(m) != anchor or tree(root / "seed") != m["seed"] or code() != m["sdk"]:
+        raise ValueError("Frozen inputs or SDK changed")
+    before = audit(root)
+    if acceptance == "joint-function":
+        if m["mode"] != "fabrication":
+            raise ValueError("Joint-function acceptance requires a fabrication session")
+        prompt += ("\nJudge the stated use under the Joint function assessment rubric in the fabrication manual. "
+                   "Use functional_measurements and range_extent as needed during refinement. After final verify "
+                   "call assess_function with its report_sha256, decision, rationale, and uncertainties. "
+                   "You decide functional acceptance. Report strict C2 results separately.")
+    with tempfile.TemporaryDirectory(prefix="artiagent-client-") as folder:
+        fd, name = tempfile.mkstemp(prefix="codex-", suffix=".jsonl", dir=root)
+        os.close(fd)
+        log = Path(name)
+        args = command(root, anchor, folder, prompt, image)
+        metadata = dict(
+            anchor=anchor,
+            prior_audit_head=before,
+            acceptance=acceptance,
+            command=args,
+            image_sha256=digest(image.read_bytes()) if image else None,
+            client=subprocess.check_output(["codex", "--version"], text=True).strip(),
+        )
+        log.with_suffix(".run.json").write_text(
+            json.dumps(metadata, indent=2, ensure_ascii=False)
+        )
+        with log.open("w") as stream:
+            result = subprocess.run(
+                args,
+                stdout=stream,
+                stdin=subprocess.DEVNULL,
+            )
+        if result.returncode:
+            return dict(exit_code=result.returncode, events=str(log))
+        if not has_new_actions(root, before):
+            return dict(
+                exit_code=2, events=str(log), reason="No generation actions recorded"
+            )
+        evidence = review(root, anchor)
+        status = 0
+        if m["mode"] == "fabrication":
+            from verification.independent import after_generation
+
+            try:
+                evidence["independent_c2"] = after_generation(root, evidence)
+            except (
+                ValueError,
+                OSError,
+                KeyError,
+                TypeError,
+                RuntimeError,
+                IndexError,
+            ) as exc:
+                evidence["independent_c2"] = dict(status="unknown", reason=str(exc))
+            status = 0 if evidence.get("automatic_checks") == "validated" else 2
+            if acceptance == "joint-function":
+                events = [json.loads(s) for s in (root/"audit.jsonl").read_text().splitlines()]
+                start = next((i+1 for i,e in enumerate(events) if e["hash"] == before), 0)
+                fresh = any(e["op"] == "assess_function" and "result" in e for e in events[start:])
+                verdict = evidence.get("functional_assessment", {}).get("decision") if fresh else None
+                status = 0 if verdict == "pass" else 2
+        evidence["acceptance"] = acceptance
+        return dict(exit_code=status, events=str(log), evidence=evidence)

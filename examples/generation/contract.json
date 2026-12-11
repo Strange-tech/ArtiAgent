@@ -1,0 +1,9 @@
+{
+  "edit_region":{"boxes_mm":[[[-10,-10,0],[10,10,18]]],"volume_tolerance_mm3":0.01},
+  "fixed_plan":{"min_wall_mm":0.8,"bed_mm":[180,180,180],"bed_provisional":true,"process":{"method":"FDM","material":"unspecified"}},
+  "gap_mm":[0.15,0.8],
+  "tests":[
+    {"op":"coupled","args":{"waypoints":[{"pivot":-1},{"pivot":1}]}},
+    {"op":"play","args":{"joint":"pivot","tolerance_mm":0.6,"probes":[{"shift_mm":[0,0,16]}]}}
+  ]
+}

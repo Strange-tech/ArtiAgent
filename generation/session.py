@@ -1,0 +1,967 @@
+"""A narrow host API. Keep the host filesystem inaccessible to the generator."""
+
+import fcntl
+import json
+import math
+import re
+import shutil
+import tempfile
+import threading
+from datetime import UTC, datetime
+from pathlib import Path
+
+from . import control
+from optimization.priority import score
+from modeling.export import save
+from verification.analysis import analyze, read
+from verification.incremental import digest, key, revision
+from verification.validation import evaluate
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCK = threading.Lock()
+REFERENCES = {
+    "local_repair": "Repair an existing feature using the escape section and matched appearance views.",
+    "joint_taxonomy": "Combine guidance, capture, holding, stops and compliance.",
+    "retention_strategies": "Trace escape paths and secure the final closure.",
+    "assembly_strategies": "Choose an installation sequence and check access.",
+    "fdm_design_priors": "Size fits and printable features under process uncertainty.",
+}
+EDITABLE = {
+    "parts",
+    "interfaces",
+    "assembly",
+    "pins",
+    "design",
+    "print_rotation_deg",
+    "fused",
+}
+PROCESS = {
+    "min_wall_mm",
+    "process",
+    "bed_mm",
+    "bed_provisional",
+    "plate_margin_mm",
+    "part_spacing_mm",
+}
+
+
+def fingerprint(root, files):
+    return key(
+        [(str(f.relative_to(root)), digest(f.read_bytes())) for f in sorted(files)]
+    )
+
+
+def tree(root):
+    paths = list(root.rglob("*"))
+    if any(p.is_symlink() for p in paths):
+        raise ValueError("Symlinks not allowed in frozen inputs")
+    return fingerprint(root, [p for p in paths if p.is_file()])
+
+
+def code():
+    files = [ROOT / "main.py"]
+    for folder in (
+        "generation",
+        "modeling",
+        "synthesis",
+        "optimization",
+        "verification",
+        "skills",
+    ):
+        base = ROOT / folder
+        if base.is_symlink():
+            raise ValueError("Symlinks not allowed in frozen code directories")
+        for p in base.rglob("*"):
+            if folder == "skills" and p.is_symlink():
+                raise ValueError("Symlinks not allowed in frozen guides")
+            if p.suffix in (".py", ".html", ".md") and p.is_file():
+                files.append(p)
+    return fingerprint(ROOT, files)
+
+
+def validate_contract(c, src):
+    if set(c) - {
+        "edit_region",
+        "fixed_plan",
+        "gap_mm",
+        "tests",
+        "toolset",
+        "guidance",
+        "compile_limit",
+        "independent_c2",
+        "adaptive_region",
+        "growth",
+    }:
+        raise ValueError("Unknown host constraint")
+    if c.get("guidance", "guided") not in ("guided", "c2_only"):
+        raise ValueError("Unknown guidance condition")
+    if c.get("toolset", "bpy") != "bpy":
+        raise ValueError("Only native Blender bpy is supported")
+    if "compile_limit" in c and (
+        type(c["compile_limit"]) != int or c["compile_limit"] < 1
+    ):
+        raise ValueError("Expected positive compile limit")
+    from optimization.region_expansion import validate as validate_growth
+
+    validate_growth(c, src)
+    region = c["edit_region"]
+    if not region["boxes_mm"]:
+        raise ValueError("Host must supply editable boxes")
+    fixed = c["fixed_plan"]
+    if set(fixed) - PROCESS or not 0 < fixed["min_wall_mm"] < math.inf:
+        raise ValueError("Supply a positive frozen wall limit and process settings")
+    lo, hi = c["gap_mm"]
+    if not 0 <= lo <= hi < math.inf:
+        raise ValueError("Invalid host gap")
+    for item in c.get("tests", []):
+        if item["op"] not in (
+            "coupled",
+            "play",
+            "search",
+            "coverage",
+            "bound",
+            "physical",
+            "retention_path",
+            "disassembly",
+        ) or not isinstance(item["args"], dict):
+            raise ValueError("Unsupported host test")
+    if not src["links"]:
+        raise ValueError("Missing source links")
+
+
+def init(root, prepared=None, contract=None):
+    root.mkdir(parents=True, mode=0o700)
+    seed = root / "seed"
+    seed.mkdir()
+    if prepared is not None:
+        src = read(prepared / "source.json")
+        validate_contract(contract, src)
+        from synthesis.preprocess import normalize
+        from verification.preflight import screen
+
+        shutil.copyfile(prepared / "source.json", seed / "source.json")
+        (seed / "inputs").mkdir()
+        for f in (prepared / "inputs").glob("*.stl"):
+            shutil.copyfile(f, seed / "inputs" / f.name)
+        if (prepared / "source_original").is_dir():
+            shutil.copytree(prepared / "source_original", seed / "source_original")
+        normalize(seed)
+        src = read(seed / "source.json")
+        contract = json.loads(json.dumps(contract))
+        for item in contract.get("tests", []):
+            if item["op"] in ("physical", "retention_path"):
+                from verification.finite_motion.operation import profile
+
+                profile(item["args"].get("operation_profile"))
+            if item["op"] not in ("search", "physical", "bound"):
+                continue
+            from verification.finite_motion.benchmark import source_points
+            from verification.finite_motion.search import task
+
+            args = item["args"]
+            joint = next((j for j in src["joints"] if j["name"] == args["joint"]), None)
+            if not joint:
+                raise ValueError("Unknown frozen search joint")
+            if "landmarks_mm" not in args:
+                args["landmarks_mm"] = source_points(
+                    seed, src, joint["child"], contract["edit_region"]["boxes_mm"]
+                )
+            import inspect
+            from verification.analysis import FINITE
+
+            if item["op"] != "search":
+                inspect.signature(FINITE[item["op"]]).bind(None, None, src, **args)
+            if item["op"] == "physical":
+                task(
+                    src,
+                    **{
+                        k: v
+                        for k, v in args.items()
+                        if k
+                        not in (
+                            "traversal",
+                            "enclosure",
+                            "connectors",
+                            "release_fractions",
+                            "operation_profile",
+                        )
+                    },
+                )
+            elif item["op"] == "search":
+                task(src, **args)
+        save(seed / "edit_region.json", contract["edit_region"])
+        if "adaptive_region" in contract:
+            from synthesis.edit_region import adapt
+
+            contract["edit_region"] = adapt(seed, **contract["adaptive_region"])
+        save(seed / "constraints.json", contract)
+        from verification.contract import freeze as freeze_verification
+
+        try:
+            settings = dict(seeds=[0])
+            settings.update(contract.get("independent_c2", {}))
+            verification = freeze_verification(seed, **settings)
+        except (ValueError, KeyError, OSError, TypeError) as exc:
+            # Missing protected material is an explicit verification gap. Preserve
+            # the ability to model a joint whose whole child is editable.
+            verification = {"unavailable": str(exc)}
+        save(seed / "c2_contract.json", verification)
+        save(seed / "preflight.json", screen(seed))
+        from synthesis.analysis import analyze
+
+        if not control.enabled(root):
+            save(seed / "synthesis.json", analyze(seed))
+    elif contract is not None:
+        contract = {"backend": "bpy", **contract}
+        if (
+            set(contract) != {"backend", "author_limit"}
+            or contract["backend"] != "bpy"
+            or type(contract["author_limit"]) != int
+            or contract["author_limit"] < 1
+        ):
+            raise ValueError(
+                "Virtual contract requires backend and positive author_limit"
+            )
+        save(seed / "constraints.json", contract)
+    manifest = dict(
+        mode="virtual" if prepared is None else "fabrication",
+        seed=tree(seed),
+        sdk=code(),
+    )
+    save(root / "manifest.json", manifest)
+    return dict(session=str(root), anchor=key(manifest), **manifest)
+
+
+def check_plan(plan, c):
+    if not isinstance(plan, dict) or set(plan) - EDITABLE:
+        raise ValueError(
+            "Only design fields are writable. Process and thresholds belong to host"
+        )
+    if not plan.get("parts") or not plan.get("assembly"):
+        raise ValueError("Supply parts and assembly")
+    for interface in plan.get("interfaces", []):
+        if interface.get("gap_mm") != c["gap_mm"]:
+            raise ValueError("Interface must use frozen gap_mm")
+    if "adaptive_region" in c:
+        steps = [plan["assembly"][0]] + [
+            dict(auto_route=True, **s) if "auto_route" not in s else s
+            for s in plan["assembly"][1:]
+        ]
+        plan = dict(plan, assembly=steps)
+    return dict(plan, **c["fixed_plan"])
+
+
+def audit(root):
+    previous = None
+    file = root / "audit.jsonl"
+    if file.exists():
+        with file.open() as f:
+            for line in f:
+                event = json.loads(line)
+                token = event.pop("hash")
+                if event["previous"] != previous or key(event) != token:
+                    raise ValueError("Broken audit chain")
+                previous = token
+    return previous
+
+
+def work(root):
+    token = (root / "current").read_text().strip()
+    if not re.fullmatch(r"candidate-[a-z0-9_]+", token):
+        raise ValueError("Invalid candidate")
+    return root / token
+
+
+def fresh(root):
+    return Path(tempfile.mkdtemp(prefix="candidate-", dir=root))
+
+
+def checked_design(design, plan, c):
+    full = check_plan(plan, c)
+    from modeling.sandbox import inspect_design
+
+    inspect_design(design)
+    return full
+
+
+def store_design(w, design, plan):
+    (w / "design.py").write_text(design)
+    save(w / "plan.json", plan)
+
+
+def candidate(root, design, plan):
+    full = checked_design(design, plan, read(root / "seed/constraints.json"))
+    w = fresh(root)
+    shutil.copytree(
+        root / "seed",
+        w,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("synthesis.json"),
+    )
+    from optimization.region_expansion import apply, grants
+
+    apply(w, read(root / "seed/constraints.json"), grants(root))
+    store_design(w, design, full)
+    return w
+
+
+def design_of(w, c):
+    plan = read(w / "plan.json")
+    editable = {k: v for k, v in plan.items() if k in EDITABLE}
+    if check_plan(editable, c) != plan:
+        raise ValueError("Candidate changed a locked field")
+    design = (w / "design.py").read_text()
+    return design, editable
+
+
+def build(root, w, full):
+    from .cli import summarize
+
+    report = evaluate(w, full=full, visual=True)
+    # Replay the same original paths for each revision, even after an edit
+    # region grant. Never replace the independent C2 tests with this screen.
+    from verification.analysis import current
+    from verification.source_replay import replay, feedback
+
+    from optimization.shape_preservation import global_change
+    from optimization.travel_feedback import detours, feedback as guide
+
+    guided = not control.enabled(root)
+    try:
+        assembly = current(w)
+    except (ValueError, RuntimeError, OSError, ArithmeticError, KeyError) as exc:
+        assembly = None
+        report["appearance"] = dict(status="unknown", reason=str(exc))
+        replayed = dict(state="unknown", reason=str(exc), joints=[])
+    if assembly is not None:
+        meshes, plan, src = assembly
+        try:
+            report["appearance"] = global_change(w, meshes, src)
+        except (ValueError, RuntimeError, OSError, ArithmeticError, KeyError) as exc:
+            report["appearance"] = dict(status="unknown", reason=str(exc))
+        if guided:
+            try:
+                replayed = replay(
+                    meshes, plan["parts"], read(root / "seed/synthesis.json")
+                )
+            except (
+                ValueError,
+                RuntimeError,
+                OSError,
+                ArithmeticError,
+                KeyError,
+            ) as exc:
+                replayed = dict(state="unknown", reason=str(exc), joints=[])
+    if not full:
+        try:
+            report["draft_detours"] = detours(report, assembly)
+        except (ValueError, RuntimeError, ArithmeticError, KeyError) as exc:
+            report["draft_detour_error"] = str(exc)
+    if guided:
+        report["refinement"] = guide(root, report, assembly)
+    else:
+        replayed = dict(state="withheld", joints=[])
+    report["source_replay"] = replayed
+    save(Path(report["directory"]) / "report.json", report)
+    save(w / "report.json", report)
+    out = summarize(report, full)
+    if guided:
+        out["score"] = score(report)
+    out["draft_detours"] = report.get("draft_detours", {})
+    if "draft_detour_error" in report:
+        out["draft_detour_error"] = report["draft_detour_error"]
+    out["source_replay"] = feedback(replayed)
+    if "refinement" in report:
+        out["refinement"] = report["refinement"]
+    out.update(
+        candidate=w.name,
+        revision=revision(w),
+        build_sha256=tree(Path(report["directory"])),
+        report_sha256=digest((w / "report.json").read_bytes()),
+        appearance=report["appearance"],
+        travel=[
+            {
+                k: v
+                for k, v in x.items()
+                if k
+                in (
+                    "joint",
+                    "mode",
+                    "required",
+                    "unit",
+                    "tolerance",
+                    "coverage",
+                    "nominal_status",
+                    "status",
+                    "reason",
+                    "lower",
+                    "upper",
+                )
+            }
+            for x in report["checks"]
+            if x["stage"] == "motion_range"
+        ],
+        original_region_preservation=report.get("original_region_preservation"),
+        pre_growth_preservation=report.get("pre_growth_preservation"),
+        diagnostics=[
+            r
+            for r in report["checks"]
+            if r["stage"]
+            in (
+                "play",
+                "search",
+                "coverage",
+                "bound",
+                "physical",
+                "retention_path",
+                "disassembly",
+                "coupled",
+                "assembly",
+                "motion",
+                "preservation",
+                "export_fidelity",
+                "source_preflight",
+                "fixed_joint",
+            )
+        ],
+    )
+    from verification.witnesses import collect
+    from .assessment import measurements
+    out["witnesses"] = collect(root, report, read(root / "seed/source.json"))
+    out["functional_measurements"] = measurements(report)
+    return out
+
+
+def candidate_history(root):
+    log = root / "audit.jsonl"
+    rows = []
+    for line in log.read_text().splitlines() if log.exists() else []:
+        event = json.loads(line)
+        for item in event.get("snapshots", []):
+            rows.append(dict(item, operation=event["op"], event=event["hash"]))
+    return rows
+
+
+def snapshots(root, mode, op, result):
+    """Store editable recipes separately so incremental revisions cannot erase them."""
+    if mode == "virtual":
+        if op != "author":
+            return []
+        w = work(root)
+        feasible = not result["intersections"] and all(
+            x["status"] == "pass" for x in result["motion"]
+        )
+        return [
+            dict(candidate=w.name, snapshot=virtual_hash(w), kinematic_clear=feasible)
+        ]
+    if op not in (
+        "submit",
+        "revise",
+        "edit_native",
+        "apply_stop",
+        "apply_sector",
+        "compile",
+        "verify",
+        "optimize",
+        "repair",
+        "select",
+    ):
+        return []
+    rows = []
+    for entry in result.get("trials", [result]):
+        w = root / entry["candidate"]
+        design, plan = design_of(w, read(root / "seed/constraints.json"))
+        recipe = dict(design=design, plan=plan)
+        token = key(recipe)
+        folder = root / "recipes"
+        folder.mkdir(exist_ok=True)
+        save(folder / (token + ".json"), recipe)
+        rows.append(
+            dict(
+                candidate=w.name,
+                snapshot=token,
+                status=entry.get("status"),
+                checks=entry.get("checks"),
+                automatic_checks=entry.get("automatic_checks"),
+            )
+        )
+    return rows
+
+
+def virtual_hash(w):
+    asset = w / "asset"
+    files = [
+        w / "spec.json",
+        asset / "model.urdf",
+        asset / "model.py",
+        *asset.glob("*.stl"),
+    ]
+    return key([fingerprint(w, files), revision(asset / "prepared")])
+
+
+def select(root, mode, snapshot):
+    row = next(
+        (r for r in reversed(candidate_history(root)) if r["snapshot"] == snapshot),
+        None,
+    )
+    if row is None or not re.fullmatch(r"[a-f0-9]{64}", snapshot):
+        raise ValueError("Choose an audited snapshot from this session")
+    if mode == "virtual":
+        w = root / row["candidate"]
+        if virtual_hash(w) != snapshot:
+            raise ValueError("Virtual candidate changed")
+        result = dict(candidate=w.name, prepared=str(w / "asset/prepared"))
+    else:
+        recipe = read(root / "recipes" / (snapshot + ".json"))
+        if key(recipe) != snapshot:
+            raise ValueError("Recipe changed")
+        w = candidate(root, **recipe)
+        result = dict(candidate=w.name, revision=revision(w), needs_verification=True)
+    (root / "current").write_text(w.name)
+    return result
+
+
+def source_analysis(root, joint=None):
+    """Use the frozen report unless audited C3 grants changed the search domain."""
+    from optimization.region_expansion import grants, region
+    from synthesis.analysis import analyze, select, summary
+
+    seed = root / "seed"
+    events = grants(root)
+    if events:
+        active = region(read(seed / "constraints.json"), events)
+        report = analyze(seed, region=active)
+    else:
+        report = read(seed / "synthesis.json")
+    if joint is None:
+        return summary(report)
+    return select(report, joint)
+
+
+def manual_documents(root, reference=""):
+    """Read only stage-appropriate guides under the session's frozen code check."""
+    seed = root / "seed"
+    physical = (seed / "source.json").is_file()
+    base = ROOT / "skills"
+
+    def guide(name):
+        path = base / (name + ".md")
+        if path.resolve() != path or not path.is_file():
+            raise ValueError("Missing or linked guide")
+        return path.read_text(encoding="utf-8")
+
+    if physical and control.enabled(root) and reference:
+        raise ValueError("No design references in C2-only control")
+    if reference != "":
+        if not physical:
+            raise ValueError("Design references require a fabrication session")
+        if not isinstance(reference, str) or reference not in REFERENCES:
+            raise ValueError("Choose a reference ID from manual().references")
+        return dict(reference=reference, content=guide("references/" + reference))
+
+    contract = seed / "constraints.json"
+    result = dict(
+        stage="fabrication" if physical else "virtual",
+        backend="bpy",
+        contract=read(contract) if contract.exists() else {},
+        modeling=guide("modeling"),
+    )
+    if physical and control.enabled(root):
+        return dict(
+            **result,
+            fabrication=guide("fabrication"),
+            condition="C2 only. Use inputs and basic geometry queries. Revise using C2 feedback.",
+        )
+    if physical:
+        if (seed / "synthesis.json").is_file():
+            result["synthesis"] = source_analysis(root)
+        result.update(
+            joint_selection=guide("mechanism_design"),
+            fabrication=guide("fabrication"),
+            optimization=guide("optimization"),
+            references=dict(REFERENCES),
+        )
+    return result
+
+
+def dispatch(root, mode, op, data):
+    if op == "manual":
+        return manual_documents(root, **data)
+    if mode == "fabrication" and control.enabled(root):
+        control.check(op, data)
+    if mode == "fabrication" and op == "assess_function":
+        from .assessment import assessment
+        return assessment(review(root, key(read(root / "manifest.json"))), **data)
+    if op == "history":
+        return dict(
+            snapshots=candidate_history(root),
+            current=work(root).name if (root / "current").exists() else None,
+        )
+    if op == "select":
+        return select(root, mode, **data)
+    if mode == "fabrication":
+        contract = read(root / "seed/constraints.json")
+        if "compile_limit" in contract and op in ("compile", "verify"):
+            log = root / "audit.jsonl"
+            history = (
+                [json.loads(line) for line in log.read_text().splitlines()]
+                if log.exists()
+                else []
+            )
+            limit = contract["compile_limit"] if op == "compile" else 1
+            from optimization.counterexample import used
+
+            count = (
+                used(root)
+                if op == "compile"
+                else sum(e["op"] == op and "result" in e for e in history)
+            )
+            if count >= limit:
+                raise ValueError(f"{op} budget exhausted")
+    elif (root / "seed/constraints.json").is_file():
+        c = read(root / "seed/constraints.json")
+        if op == "author":
+            if data.get("backend", "bpy") != c["backend"]:
+                raise ValueError("Use frozen backend " + c["backend"])
+            log = root / "audit.jsonl"
+            if (
+                log.exists()
+                and sum(
+                    json.loads(l)["op"] == "author"
+                    for l in log.read_text().splitlines()
+                )
+                >= c["author_limit"]
+            ):
+                raise ValueError("Author budget exhausted")
+    if op in ("fit", "bearing", "mobility", "simulate"):
+        from .cli import calculate
+
+        return calculate(op, data)
+    if mode == "virtual" and op == "query":
+        from synthesis.geometry_query import query
+
+        return query(work(root) / "asset/prepared", dict(data, domain="source"))
+    if mode == "virtual" and op == "gravity":
+        from verification.explore import gravity
+        from verification.solids import load_volume
+
+        asset = work(root) / "asset"
+        source = read(asset / "prepared/source.json")
+        owners = {n: n for n in source["links"]}
+        meshes = {n: load_volume(asset / (n + ".stl"))[0] for n in owners}
+        return gravity(meshes, {"parts": owners}, source, **data)
+    if mode == "virtual":
+        if op != "author":
+            raise ValueError("Virtual mode supports author, query and gravity")
+        from modeling.blender import build as author
+
+        backend = data.get("backend", "bpy")
+        if set(data) - {"backend", "design", "spec"}:
+            raise ValueError("Expected backend, design and spec")
+        if backend != "bpy":
+            raise ValueError("Only native Blender bpy is supported")
+        w = fresh(root)
+        save(w / "spec.json", data["spec"])
+        result = author(w / "asset", data["design"], data["spec"], backend)
+        (root / "current").write_text(w.name)
+        return result
+    c = read(root / "seed/constraints.json")
+    if op == "joint_options":
+        raise ValueError(
+            "joint_options retired. Use manual(reference='joint_taxonomy') and source queries."
+        )
+    if op == "joint_analysis":
+        if set(data) != {"joint"} or not isinstance(data["joint"], str):
+            raise ValueError("Supply a source joint name")
+        return source_analysis(root, data["joint"])
+    if op == "inputs":
+        from optimization.region_expansion import grants, region
+
+        return dict(
+            synthesis=None if control.enabled(root) else source_analysis(root),
+            joint_selection="Choose independently using the frozen source and C2."
+            if control.enabled(root)
+            else "Start from synthesis. Inspect joint_analysis(joint) for evidence and uncovered paths. Use typed queries to resolve uncertainties. Explain your choice, any departures and remaining risks in plan.design.",
+            active_edit_region=region(c, grants(root)),
+            source=read(root / "seed/source.json"),
+            region_policy=(
+                read(root / "seed/region_policy.json")
+                if (root / "seed/region_policy.json").exists()
+                else None
+            ),
+            preflight=(
+                read(root / "seed/preflight.json")
+                if (root / "seed/preflight.json").exists()
+                else None
+            ),
+            constraints=c,
+            assets=sorted(p.stem for p in (root / "seed/inputs").glob("*.stl")),
+        )
+    if op == "submit":
+        w = candidate(root, **data)
+        (root / "current").write_text(w.name)
+        return dict(candidate=w.name, revision=revision(w))
+    if (
+        op == "query"
+        and data.get("domain") == "source"
+        and not (root / "current").exists()
+    ):
+        from synthesis.geometry_query import query
+
+        # Queries create views. Keep the frozen seed immutable.
+        scratch = root / "source-preview"
+        if not scratch.exists():
+            shutil.copytree(root / "seed", scratch)
+        return query(scratch, data)
+    w = work(root)
+    design, plan = design_of(w, c)
+    if c.get("growth"):
+        from optimization.region_expansion import grants, region
+
+        if read(w / "edit_region.json") != region(c, grants(root)):
+            raise ValueError(
+                "Active edit region differs from audited grants. Select a saved recipe."
+            )
+    if op == "edit_native" and "witness_id" in data:
+        from verification.witnesses import locate
+        from verification.incremental import revision as current_revision
+        evidence = locate(root, data["witness_id"])
+        if current_revision(w) != evidence["revision"]:
+            raise ValueError("Witness-guided editing needs the originating revision. Replay on the current candidate first.")
+        data = {k:v for k,v in data.items() if k != "witness_id"}
+    if op in ("locate_witness", "range_extent") or (op in ("replay", "repair", "propose") and "witness_id" in data):
+        from verification.witnesses import locate, replay, repair_arguments
+        if set(data) != {"witness_id"}:
+            raise ValueError("Supply witness_id alone. Path, joint and landmarks are frozen.")
+        ident = data["witness_id"]
+        evidence = locate(root, ident)
+        if op == "range_extent":
+            from verification.range_extent import measure
+            return dict(measure(w, evidence), witness_id=ident, revision=revision(w))
+        if op == "locate_witness":
+            return dict(witness_id=ident, **evidence)
+        if op == "replay":
+            return dict(replay(w, evidence), witness_id=ident)
+        action = op
+        data = repair_arguments(w, evidence)
+        if evidence["kind"] != "off_axis":
+            if evidence["kind"] != "axial":
+                raise ValueError("Inspect locate_witness, edit_native with this ID, then compile and replay. Automatic stop placement requires an axial overshoot.")
+            op = "stop_candidates" if action == "propose" else "apply_stop"
+            data["side"] = evidence["side"]
+        else:
+            from optimization.counterexample import probe
+            current_search = probe(read(w / "report.json"), data["joint"])
+            if (current_search.get("witness") or {}).get("path") != evidence["path"] or current_search.get("contract") != evidence["contract"]:
+                raise ValueError("This search differs from the current compiled repair objective. Use locate_witness to guide a local edit.")
+    if op == "sector_candidates":
+        from optimization.sector_stop import propose
+
+        return propose(w, **data)
+    if op == "stop_candidates":
+        from optimization.stop_patch import propose
+
+        return propose(w, **data)
+    if op in ("apply_stop", "apply_sector"):
+        if op == "apply_stop":
+            from optimization.stop_patch import edit
+        else:
+            from optimization.sector_stop import edit
+
+        revised, patch = edit(w, design, **data)
+        full = checked_design(revised, plan, c)
+        store_design(w, revised, full)
+        return dict(
+            candidate=w.name, revision=revision(w), patch=patch, needs_compile=True
+        )
+    if op == "compare_design":
+        from optimization.refinement import consider
+
+        if set(data) != {"joint", "family", "rationale"}:
+            raise ValueError("Provide joint, family, rationale")
+        snapshot = key(dict(design=design, plan=plan))
+        return consider(root, w, c, snapshot, **data)
+    if op in ("region_probe", "expand_region"):
+        from optimization.region_expansion import request
+
+        return request(root, w, c, commit=op == "expand_region", **data)
+    if op == "edit_native":
+        if set(data) - {"replace", "plan"}:
+            raise ValueError("Only native design text and editable plan are supported")
+        for old, new in data.get("replace", []):
+            if not old or design.count(old) != 1:
+                raise ValueError("Expected one exact occurrence of " + old[:80])
+            design = design.replace(old, new, 1)
+        op, data = "revise", dict(design=design, plan=data.get("plan", plan))
+    if op == "revise":
+        if set(data) != {"design", "plan"}:
+            raise ValueError("Only design and plan are editable")
+        full = checked_design(data["design"], data["plan"], c)
+        store_design(w, data["design"], full)
+        return dict(candidate=w.name, revision=revision(w))
+    if op == "design":
+        return dict(design=design, plan=plan)
+    if op == "verify":
+        # Ignore all previous outputs and candidate copies of frozen inputs.
+        clean = candidate(root, design, plan)
+        result = build(root, clean, True)
+        (root / "current").write_text(clean.name)
+        return result
+    if op == "compile":
+        return build(root, w, False)
+    if op == "query":
+        from synthesis.geometry_query import query
+
+        return query(w, data)
+    if op in ("repair", "propose"):
+        from optimization.counterexample import repair
+
+        result = repair(
+            candidate,
+            build,
+            root,
+            w,
+            c,
+            design,
+            plan,
+            propose_only=op == "propose",
+            **data,
+        )
+        if result.get("needs_verification"):
+            (root / "current").write_text(result["candidate"])
+        return result
+    if op in (
+        "preview",
+        "coupled",
+        "play",
+        "search",
+        "replay",
+        "locality",
+        "coverage",
+        "bound",
+        "physical",
+        "retention_path",
+        "disassembly",
+        "order",
+        "gravity",
+        "contacts",
+    ):
+        result = analyze(w, op, data)
+        if op in ("search", "physical"):
+            from verification.witnesses import collect
+            report = read(w / "report.json")
+            evidence = dict(directory=report["directory"], input_revision=report["input_revision"], checks=[result])
+            result["witnesses"] = collect(root, evidence, read(root/"seed/source.json"))
+        return result
+    if op == "report":
+        report = read(w / "report.json")
+        report["current"] = report.get("input_revision") == revision(w)
+        return report
+    if op == "optimize":
+        from optimization.grid import optimize
+
+        import math
+        from optimization.counterexample import used
+
+        count = math.prod(len(v) for v in data["grid"].values())
+        if "compile_limit" in c and used(root) + count > c["compile_limit"]:
+            raise ValueError("compile budget exhausted")
+        result = optimize(root, plan, data["template"], data["grid"], candidate, build)
+        if (w / "report.json").is_file():
+            previous = read(w / "report.json")
+            if previous.get("input_revision") == revision(w):
+                from optimization.priority import decision
+
+                choice = decision(previous, read(Path(result["best"]["report"])))
+                result["against_current"] = choice
+                if choice["choice"] != "advance":
+                    result["best_trial"] = result["best"]
+                    result["best"] = dict(candidate=w.name, retained=True)
+        (root / "current").write_text(result["best"]["candidate"])
+        return result
+    raise ValueError("Unsupported generation action")
+
+
+def call(root, anchor, op, data):
+    with LOCK, (root / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        previous = audit(root)
+        event = dict(
+            previous=previous,
+            time=datetime.now(UTC).isoformat(),
+            anchor=anchor,
+            op=op,
+            arguments=data,
+        )
+        try:
+            m = read(root / "manifest.json")
+            if (
+                key(m) != anchor
+                or tree(root / "seed") != m["seed"]
+                or code() != m["sdk"]
+            ):
+                raise ValueError("Frozen input, host contract or SDK changed")
+            result = dispatch(root, m["mode"], op, data)
+            if tree(root / "seed") != m["seed"] or code() != m["sdk"]:
+                raise ValueError("Frozen state changed during execution")
+            event["snapshots"] = snapshots(root, m["mode"], op, result)
+            # The frozen guides can be reproduced from the SDK. Record what the
+            # agent read without duplicating the entire handbook on every call.
+            event["result"] = (
+                dict(response_sha256=key(result)) if op == "manual" else result
+            )
+        except Exception as exc:
+            event["error"] = str(exc)
+            raise
+        finally:
+            token = key(event)
+            with (root / "audit.jsonl").open("a") as f:
+                f.write(json.dumps(dict(event, hash=token), allow_nan=False) + "\n")
+        return dict(audit_head=token, result=result)
+
+
+def review(root, anchor, expected_head=None):
+    """Check externally saved anchors and bind the last verification to current files."""
+    m = read(root / "manifest.json")
+    if key(m) != anchor or code() != m["sdk"] or tree(root / "seed") != m["seed"]:
+        raise ValueError("Host manifest, inputs or SDK changed")
+    head = audit(root)
+    if expected_head is not None and head != expected_head:
+        raise ValueError("Audit head differs from external record")
+    events = [
+        json.loads(line) for line in (root / "audit.jsonl").read_text().splitlines()
+    ]
+    verified = next(
+        (e for e in reversed(events) if e["op"] == "verify" and "result" in e), None
+    )
+    out = dict(
+        mode=m["mode"],
+        audit_head=head,
+        external_head_checked=expected_head is not None,
+        operations=[e["op"] for e in events],
+        rejected=sum("error" in e for e in events),
+        current_verification=False,
+        print_ready=False,
+    )
+    if verified:
+        w = work(root)
+        result = verified["result"]
+        if (
+            w.name == result["candidate"]
+            and revision(w) == result["revision"]
+            and digest((w / "report.json").read_bytes()) == result["report_sha256"]
+            and tree(Path(result["report"]).parent) == result["build_sha256"]
+        ):
+            out.update(
+                current_verification=True,
+                automatic_checks=result["automatic_checks"],
+                report=result["report"],
+                report_sha256=result["report_sha256"],
+            )
+            for event in reversed(events):
+                if event is verified:
+                    break
+                if event["op"] == "assess_function" and "result" in event:
+                    out["functional_assessment"] = event["result"]
+                    break
+    return out

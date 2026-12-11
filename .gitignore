@@ -37,3 +37,10 @@ venv/
 *.bak
 *.bak[0-9]*
 /test/results_*.txt
+
+# Project-local runtime and MCP dependencies
+/.local-bin/
+
+# macOS metadata and the separate local Overleaf checkout
+.DS_Store
+/6b05b76194fe4e50362f38ae/

@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工具箱 · 限位修复前后</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f5;color:#15313e;font:15px/1.5 system-ui}main{max-width:1180px;margin:auto;padding:22px}header small{color:#52717a;letter-spacing:.035em}h1{font-size:clamp(22px,3vw,33px);margin:.2em 0}p{margin:5px 0}section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}article,.bar{background:white;border:1px solid #d4dfe0;border-radius:12px;padding:14px}h2{display:flex;justify-content:space-between;align-items:baseline;margin:0;font-size:18px}output{font:600 24px/1.2 system-ui;font-variant-numeric:tabular-nums}canvas{display:block;width:100%}.model{height:clamp(180px,26vw,285px);cursor:grab;touch-action:none}.section{background:#f1f6f5;border-radius:8px;height:145px}.note{color:#4b626e;font-size:14px}button{font:inherit;border:1px solid #bbcdcf;border-radius:7px;padding:5px 12px;background:white;color:#204c54;cursor:pointer}button.active{background:#145d5b;color:white}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}input{flex:1;min-width:80px;accent-color:#207875}footer{margin:12px 0;color:#546870;font-size:13px}.sub{min-height:25px} @media(max-width:620px){main{padding:9px}article{padding:7px}section{gap:4px}h2{font-size:14px;display:block}output{display:block}.section{height:105px}.sub{font-size:11px}}
+</style>
+<main><header><small>FunCADBench · BM01　/　ArtiAgent C2 → C3 → C2</small><h1>同一只盒盖，同一个抬升动作</h1><p id="intro"></p></header>
+<section><article><h2>公开原件 <output></output></h2><canvas class="model"></canvas><p class="sub"></p><canvas class="section"></canvas></article><article><h2>局部修复后 <output></output></h2><canvas class="model"></canvas><p class="sub"></p><canvas class="section"></canvas></article></section>
+<div class="bar"><button id="play">暂停</button><button id="escape" class="active">抬升绕行</button><button id="axis">正常开合</button><button id="focus">查看接触</button><input aria-label="播放进度" id="slider" type="range" min="0" max="12000" step="5"><button id="reset">恢复视角</button></div>
+<footer>上图可拖动旋转，滚轮缩放。下图为穿过右侧挡杆的等比例截面，橙色为挡片，绿色为固定挡杆。修复版的虚线描出原挡杆轮廓。回放使用 STEP 刚体几何。</footer></main>
+<script>
+const scene=__DATA__, el=id=>document.getElementById(id),rad=Math.PI/180;
+let yaw=-1.20,pitch=-1.08,zoom=.96,time=0,playing=true,normal=false,last=performance.now();
+function size(canvas){const d=Math.min(2,devicePixelRatio),w=Math.round(canvas.clientWidth*d),h=Math.round(canvas.clientHeight*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}}
+function model(canvas,items){
+ const gl=canvas.getContext('webgl',{antialias:true,preserveDrawingBuffer:true});if(!gl){return ()=>{}}
+ const program=gl.createProgram();
+ function shader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));gl.attachShader(program,sh)}
+ shader(gl.VERTEX_SHADER,'attribute vec3 p,n;uniform mat3 R;uniform vec3 translate,scale;varying float light;void main(){gl_Position=vec4((R*p+translate)*scale,1.);light=.56+.42*max(0.,dot(R*n,normalize(vec3(-.35,.8,.55))));}');
+ shader(gl.FRAGMENT_SHADER,'precision mediump float;uniform vec3 color;varying float light;void main(){gl_FragColor=vec4(color*light,1.);}');
+ gl.linkProgram(program);gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.clearColor(1,1,1,1);
+ const uniforms=Object.fromEntries(['R','translate','scale','color'].map(key=>[key,gl.getUniformLocation(program,key)]));
+ const buffers=items.map(item=>{const raw=Uint8Array.from(atob(item.data),x=>x.charCodeAt(0)),buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,raw,gl.STATIC_DRAW);return {...item,buf,count:raw.length/24,rgb:item.color.match(/[a-f0-9]{2}/gi).map(s=>parseInt(s,16)/255)}});
+ function camera(x,y,z){const v=x*Math.sin(yaw)+y*Math.cos(yaw);return [x*Math.cos(yaw)-y*Math.sin(yaw),v*Math.cos(pitch)-z*Math.sin(pitch),v*Math.sin(pitch)+z*Math.cos(pitch)]}
+ return (angle,h)=>{size(canvas);const w=canvas.width,H=canvas.height,k=zoom*Math.min(w/530,H/445);gl.viewport(0,0,w,H);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(uniforms.scale,2*k/w,2*k/H,-1/1100);
+ for(const item of buffers){const t=item.moving?angle*rad:0,c=Math.cos(t),s=Math.sin(t);gl.uniformMatrix3fv(uniforms.R,false,[...camera(1,0,0),...camera(0,c,s),...camera(0,-s,c)]);gl.uniform3fv(uniforms.translate,camera(0,-12,-18+(item.moving?h:0)));gl.uniform3fv(uniforms.color,item.rgb);gl.bindBuffer(gl.ARRAY_BUFFER,item.buf);for(let i=0;i<2;i++){const a=gl.getAttribLocation(program,i?'n':'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,24,12*i)}gl.drawArrays(gl.TRIANGLES,0,item.count)}};
+}
+function section(canvas,items,angle,h,outline){
+ size(canvas);const ctx=canvas.getContext('2d'),w=canvas.width,H=canvas.height,k=H/17;
+ ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,H);ctx.translate(w/2,H*.52);ctx.scale(k,-k);ctx.translate(-scene.center[0],-scene.center[1]);
+ function draw(item,stroke){ctx.save();if(item.moving){ctx.translate(0,h);ctx.rotate(angle*rad)}ctx.beginPath();for(const loop of item.cut){for(let i=0;i<loop.length;i++){if(i)ctx.lineTo(...loop[i]);else ctx.moveTo(...loop[i])}ctx.closePath()}if(stroke){ctx.strokeStyle='#e0ffff';ctx.lineWidth=.13;ctx.setLineDash([.35,.28]);ctx.stroke()}else{ctx.fillStyle=item.feature?item.color:'#b6c9cd';ctx.fill('evenodd')}ctx.restore()}
+ for(const item of items)if(!item.moving)draw(item,false);
+ if(outline)for(const i of scene.items[0])if(!i.moving&&i.feature)draw(i,true);
+ for(const item of items)if(item.moving)draw(item,false);
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#254f5a';ctx.fillRect(10,H-10,k*2,2);ctx.font=(H*.085)+'px system-ui';ctx.fillText('2 mm',10,H-15)
+}
+const cards=[...document.querySelectorAll('article')].map((e,i)=>({e,draw:model(e.querySelector('.model'),scene.items[i])}));
+for(const canvas of document.querySelectorAll('.model')){canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw+=e.movementX*.012;pitch+=e.movementY*.012;render()}};canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(8,Math.max(.5,zoom*Math.exp(-e.deltaY*.001)));render()}}
+const clamp=x=>Math.max(0,Math.min(1,x));
+function render(){
+ const t=time/1000;
+ // Slow down near contact. Both designs receive the same attempted motion.
+ const command=normal?scene.nominal*(clamp(t/4)-clamp((t-7)/4)):scene.start*clamp(t/2.5)+(104-scene.start)*clamp((t-3.8)/3)+(scene.end-104)*clamp((t-6.8)/2.8);
+ const shift=normal?0:scene.lift*(clamp((t-2.5)/1.3)-clamp((t-9.6)/1.2));
+ cards.forEach(({e,draw},i)=>{const blocked=!normal&&i===1&&command>scene.stop;const angle=blocked?scene.stop:command,h=blocked?scene.lift:shift;draw(angle,h);section(e.querySelector('.section'),scene.items[i],angle,h,i===1);e.querySelector('output').textContent=angle.toFixed(2)+'°';e.querySelector('.sub').textContent=blocked?'已抵达限位面前的最后验证姿态':normal?'沿原轴开合':t<2.5?'沿原轴打开':t<3.8?'上抬盖和销':t<9.6?'保持抬升，继续开盖':'回到原轴，已到 '+scene.end.toFixed(0)+'°'});
+ el('intro').textContent=normal?'沿原轴开合，两版均在约 '+scene.nominal.toFixed(2)+'° 接触。':'在 '+scene.start.toFixed(2)+'° 把盒盖和销一起抬高 '+scene.lift.toFixed(2)+' mm，再继续打开。';
+ el('axis').classList.toggle('active',normal);el('escape').classList.toggle('active',!normal);el('slider').value=time;el('play').textContent=playing?'暂停':'播放';
+}
+el('play').onclick=()=>{playing=!playing;render()};el('escape').onclick=()=>{normal=false;playing=true;time=0;render()};el('axis').onclick=()=>{normal=true;playing=true;time=0;render()};el('focus').onclick=()=>{normal=false;playing=false;time=5400;render()};el('slider').oninput=e=>{playing=false;time=+e.target.value;render()};el('reset').onclick=()=>{yaw=-1.20;pitch=-1.08;zoom=.96;render()};onresize=render;
+function tick(now){if(playing){time=(time+Math.min(100,now-last))%12000;render()}last=now;requestAnimationFrame(tick)}render();requestAnimationFrame(tick)
+</script></html>

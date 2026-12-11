@@ -1,0 +1,130 @@
+"""Session-local, content-addressed evidence for reproduced motion violations."""
+import json
+import re
+from pathlib import Path
+
+from verification.incremental import key
+from verification.finite_motion.search import group, replay_path
+
+
+def record(root, build, source, finding):
+    joint = next(j for j in source["joints"] if j["name"] == finding["joint"])
+    data = dict(finding, origin_mm=joint["origin_mm"], parent=joint["parent"],
+                child=joint["child"], revision=build["input_revision"],
+                build=str(Path(build["directory"]).resolve().relative_to(root.resolve())),
+                session=key(json.loads((root/"manifest.json").read_text())))
+    token = key(data)
+    directory = root/"witnesses"
+    directory.mkdir(exist_ok=True)
+    (directory/(token+".json")).write_text(json.dumps(data, allow_nan=False))
+    return dict(witness_id=token, joint=joint["name"], kind=data["kind"],
+                parent=joint["parent"], child=joint["child"])
+
+
+def collect(root, report, source):
+    from optimization.travel_feedback import witnesses
+    findings = list(witnesses(report, source))
+    for joint, detour in report.get("draft_detours", {}).items():
+        for side in ("lower", "upper"):
+            hit = detour.get(side) or {}
+            if hit.get("status") == "fail" and (hit.get("replay") or {}).get("status") == "clear":
+                findings.append(dict(joint=joint, side=side, kind="detour", path=hit["path"]))
+    if report.get("independent_c2"):
+        findings.extend(independent_findings(report))
+    for row in report["checks"]:
+        check = row.get("search", {}) if row["stage"] == "physical" else row
+        if row["stage"] not in ("search","physical") or check.get("status") != "fail":
+            continue
+        witness = check.get("witness") or {}
+        if witness.get("path"):
+            findings.append(dict(joint=check["joint"], kind="off_axis", path=witness["path"],
+                                 contract=check["contract"], error=witness.get("error")))
+    return [record(root, report, source, finding) for finding in findings]
+
+
+def independent_findings(report):
+    """Register held-out paths only after the verifier has replayed the exceedance."""
+    from verification.independent import verified
+
+    directory = Path(report["directory"]) / "independent"
+    for row in report["independent_c2"]["joints"]:
+        for run in row["runs"]:
+            result = json.loads((directory / run["path"]).read_text())
+            contract = result["contract"]
+            for scope in result["scopes"]:
+                lower = verified(scope)
+                if lower is None:
+                    continue
+                witness = scope["witness"]
+                connector = scope.get("connector")
+                context = dict(joint=row["joint"], seed=run["seed"], connector=connector,
+                               scope="free_hardware" if connector else "fixed_group", contract=contract)
+                if lower > contract["tolerance_mm"]:
+                    yield dict(context, kind="independent_play", path=witness["path"],
+                               error=witness["error"], crossing=witness.get("crossing"))
+                key = "free_connector_overtravel" if connector else "tree_overtravel"
+                for side, hit in row.get("motion_range", {}).get(key, {}).items():
+                    if hit["file"] == run["path"] and hit["connector"] == connector:
+                        yield dict(context, kind="independent_range", side=side, travel=hit["travel"],
+                                   path=witness["path"][:hit["vertex"]])
+
+
+def locate(root, witness_id):
+    if not isinstance(witness_id, str) or not re.fullmatch("[0-9a-f]{64}", witness_id):
+        raise ValueError("Expected a witness_id from this session")
+    f = root/"witnesses"/(witness_id+".json")
+    if not f.is_file():
+        raise ValueError("Unknown witness_id in this session")
+    data = json.loads(f.read_text())
+    if key(data) != witness_id or data["session"] != key(json.loads((root/"manifest.json").read_text())):
+        raise ValueError("Witness provenance mismatch")
+    return data
+
+
+def replay(w, data):
+    from verification.analysis import current
+    meshes, plan, source = current(w)
+    if data["kind"] in ("independent_play", "independent_range"):
+        from verification.finite_motion.multi_paths import MultiScene
+        from verification.finite_motion.new_search import replay as replay_independent
+        from verification.range_escape import path_travel
+
+        contract = data["contract"]
+        joint = next(j for j in source["joints"] if j["name"] == data["joint"])
+        moving = group(plan, source, joint, None)
+        connector = data["connector"]
+        if connector:
+            old = json.loads((w.parent/data["build"]/"plan.json").read_text())["parts"]
+            if connector not in meshes or plan["parts"][connector] != old[connector]:
+                return dict(status="unknown", reason="Independent connector correspondence unavailable")
+        scene = MultiScene(meshes, moving, joint["origin_mm"], 0, connector)
+        checked = replay_independent(contract, scene, data["path"])
+        if checked["status"] == "clear" and data["kind"] == "independent_range":
+            checked["travel"] = path_travel(joint, data["path"])[-1]
+        return checked
+    if data["kind"] != "off_axis":
+        from optimization.travel_feedback import replay as replay_range
+        return replay_range(meshes, plan, source, [data])[0]
+    c = data["contract"]
+    spec = next(j for j in source["joints"] if j["name"] == data["joint"])
+    old_plan = json.loads((w.parent/data["build"]/"plan.json").read_text())
+    if set(c["moving"]) != group(old_plan,source,spec,None):
+        raise ValueError("Custom group: cannot infer connector correspondence across revisions")
+    return replay_path(meshes,plan,source,data["joint"],data["path"],c["landmarks_mm"],
+                       c["tolerance_mm"],allowed_rad=c["allowed_rad"])
+
+
+def repair_arguments(w, data):
+    from verification.analysis import current, read
+    import numpy as np
+    import trimesh
+    report = read(w/"report.json")
+    if report["input_revision"] != data["revision"]:
+        raise ValueError("Recompile and use the new finding for repair. Old IDs remain valid for replay.")
+    meshes, plan, _ = current(w)
+    targets = [n for n in meshes if plan["parts"][n] == data["parent"]]
+    if not targets:
+        raise ValueError("No print represents the source parent. Inspect the witness and edit locally.")
+    center = np.asarray([data["origin_mm"]])
+    target = min(targets,key=lambda n: (trimesh.proximity.closest_point_naive(meshes[n],center)[1][0],n))
+    return dict(joint=data["joint"],target=target)

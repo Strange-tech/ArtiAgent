@@ -1,0 +1,28 @@
+{
+  "links": [
+    "base",
+    "arm"
+  ],
+  "joints": [
+    {
+      "name": "pivot",
+      "parent": "base",
+      "child": "arm",
+      "type": "revolute",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin_mm": [
+        0,
+        0,
+        4
+      ],
+      "limits": [
+        -1,
+        1
+      ]
+    }
+  ]
+}
