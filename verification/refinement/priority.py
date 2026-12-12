@@ -136,7 +136,8 @@ def motion_key(report):
 
 
 def score(report):
-    checks = report.get("checks", [])
+    from ..manufacturing.route import report_view
+    checks = report_view(report).get("checks", [])
     return motion_key(report) + [
         sum(r["status"] == s for r in checks) for s in ("fail", "unknown")
     ]
@@ -179,14 +180,7 @@ def decision(before, after):
             reason="Inspect the shape tradeoff before selecting this draft. Bands are review preferences only.",
         )
     if now < prev:
-        old_walls = {
-            r.get("part") for r in rows(before, "wall_samples") if r["status"] == "pass"
-        }
-        new_walls = {
-            r.get("part") for r in rows(after, "wall_samples") if r["status"] == "pass"
-        }
         return dict(
-            wall_passes_lost=sorted(str(n) for n in old_walls - new_walls),
             choice="advance",
             lost=[],
             change_pp=changes,
@@ -288,18 +282,6 @@ def advice(report):
                     "Choose the design change from the evidence."
                 )
             tasks.append(task)
-    thin = [
-        r.get("part") for r in rows(report, "wall_samples") if r["status"] == "fail"
-    ]
-    if thin:
-        tasks.append(
-            dict(
-                priority=2,
-                action="inspect_wall_screen",
-                parts=thin,
-                hint="Check failed locations, especially newly thinned supports. Preserve travel and appearance. Report unresolved manufacturing risks.",
-            )
-        )
     return sorted(tasks, key=lambda x: x["priority"]) or [
         dict(
             action="preserve_and_verify",

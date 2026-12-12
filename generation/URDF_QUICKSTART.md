@@ -46,6 +46,6 @@ bash generation/run_urdf.sh --run "$U" "$R/contract.json"
 * `generate` 在临时目录启动受限的 Codex CLI。模型用项目的 manual 和 MCP 接口查证据、提交 design.py 和 plan.json，调用编译和 C2，按需修改并请求 verify。默认请求 A1、PLA Basic、0.20 mm Standard、十周期运动和环境复测。配置了检查也要确认它实际完成。
 * 限制针对生成子会话。启动器关闭命令行执行、网页搜索和子代理，要求只用项目接口。Blender 原生建模代码另在 macOS 沙箱内执行。模型仍使用远程推理。可用 `python -m generation.inspect_client` 对临时 HOME 下的首轮工具清单做本机回环测试，不能由此推出真实会话全程已隔绝用户侧 skill 信息。
 * `review` 校验审计记录。复制本次完整实验打印的路径到变量 RUN。在另一个终端用 `tail -f "$RUN/session/audit.jsonl"` 观察已完成的调用，按 Ctrl+C 只结束查看。运行结束后看 `review.json` 的当前版本、完整报告路径、功能判断和自动检查。查 `result.json` 的 `evidence.independent_c2` 看生成结束后的独立复核。只有客户端日志时检查 `client.log` 和 `session/codex-*.jsonl`。
-* 本入口用 `--acceptance joint-function`。本轮 Agent 确认几何有效、仿真支持预期用途且 `function_targets.eligible_for_pass` 为真，即可正常结束。实物验证缺失单独记录。仍需查看严格制造报告，包括局部壁厚风险。详情见[功能验收](README.md#按关节功能验收)。
+* 本入口用 `--acceptance joint-function`。本轮 Agent 确认几何有效、仿真支持预期用途且 `function_targets.eligible_for_pass` 为真，即可正常结束。实物验证缺失单独记录。仍需查看严格制造报告。详情见[功能验收](README.md#按关节功能验收)。
 
 已有构建只想测倒置、带载和公差，按 [C2 复测说明](../verification/README.md) 运行，无需重新启动 Codex。

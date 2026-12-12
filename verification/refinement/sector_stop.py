@@ -11,6 +11,7 @@ import manifold3d as md
 import math
 import numpy as np
 import trimesh
+from synthesis.parameters import stock_allowance
 from synthesis.local_geometry import neighborhood
 from synthesis.travel import arc_bounds, fits
 from verification.analysis import current, read
@@ -187,7 +188,7 @@ def propose(work, joint, parent, child, limit=2):
     mobile, fixed = parts[child], parts[parent]
     region = read(work / "edit_region.json")
     c = read(work / "constraints.json")
-    w, g = float(c["fixed_plan"]["min_wall_mm"]), float(c["gap_mm"][0])
+    w, g = stock_allowance(c["fixed_plan"]), float(c["gap_mm"][0])
     options = list(layouts(frame, region, j, row, mobile, fixed, w, g))
     exit_axis = withdrawal(plan, parent, child, frame)
     from verification.preflight import link_region
@@ -213,7 +214,7 @@ def propose(work, joint, parent, child, limit=2):
         proposals=[],
         layouts=len(options),
         tested=0,
-        scope="Paired local edits. Endpoint overlap screens only. Recheck native solids, full sweep, both stops, wall thickness, capture, appearance and installation.",
+        scope="Paired local edits. Endpoint overlap screens only. Recheck native solids, full sweep, both stops, capture, appearance and installation.",
     )
     seen = set()
     for item in options[:192]:

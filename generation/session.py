@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import control
 from modeling.export import save
+from synthesis.parameters import stock_allowance
 from verification.analysis import analyze, read
 from verification.incremental import digest, key, revision
 from verification.validation import evaluate
@@ -113,8 +114,9 @@ def validate_contract(c, src):
     if not region["boxes_mm"]:
         raise ValueError("Host must supply editable boxes")
     fixed = c["fixed_plan"]
-    if set(fixed) - PROCESS or not 0 < fixed["min_wall_mm"] < math.inf:
-        raise ValueError("Supply a positive frozen wall limit and process settings")
+    if set(fixed) - PROCESS:
+        raise ValueError("Unknown fixed process setting")
+    stock_allowance(fixed)
     if "separate_installation_required" in fixed and type(fixed["separate_installation_required"]) is not bool:
         raise ValueError("separate_installation_required must be boolean")
     if "print_in_place_gap_mm" in fixed:

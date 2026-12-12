@@ -46,7 +46,7 @@ SOURCE="$R/virtual/$(cat "$R/virtual/current")/asset/prepared"
 先读 `$SOURCE/source.json`。根据模型填写 `$R/contract.json`。可从[双件示例](../examples/generation/contract.json)复制并调整。示例中的 `pivot`、编辑盒、间隙、行程和偏差阈值只适用于这个示例。
 
 - `edit_region` 用装配坐标下的毫米盒限定可以改动的区域。可按 link 细分。
-- `fixed_plan` 固定壁厚、打印床和工艺，`gap_mm` 固定接口间隙范围。
+- `fixed_plan` 固定打印床和工艺，`gap_mm` 固定接口间隙范围。
 - `tests` 明确哪些运动、偏移和连接件要复测。没有定义的使用条件不能从结果中推断。
 - 可选 `compile_limit` 控制迭代预算。`growth` 可授权有界扩区，详细条件见 [region_expansion.py](../verification/refinement/region_expansion.py)。
 
@@ -102,7 +102,7 @@ Agent 根据 C1 证据选择机构，在 `plan.design` 中解释采用或放弃�
 
 实体会话默认采用 `--acceptance joint-function`。Agent 优先保证零件完整、装配可行、目标行程和受保护的外形，再判断在明确的工况假设下仿真是否支持预期功能。两项目标都有证据，且本轮 Agent 对当前复验结果给出 `pass`，即可停止。实物首动、实际拧紧力和耐久性另列，缺少这些实测不需要返工。
 
-`verify` 和 `review` 返回的 `function_targets` 列出阻碍两项目标的检查。全程驱动和保角工况按关节核对。排板、切片和装配仍需有可复核的路线。局部壁厚采样作为制造风险单列，明确的任务限制仍需满足。全量制造报告保持原判，功能通过不表示可以直接打印。需要以严格自动检查作为退出条件时，显式指定 `--acceptance fabrication`。
+`verify` 和 `review` 返回的 `function_targets` 列出阻碍两项目标的检查。全程驱动和保角工况按关节核对。排板、切片和装配仍需有可复核的路线。明确的任务限制仍需满足。全量制造报告保持原判，功能通过不表示可以直接打印。需要以严格自动检查作为退出条件时，显式指定 `--acceptance fabrication`。
 
 ```sh
 python main.py generate "$R/physical" "$A" --acceptance joint-function '保住规定行程和装配，针对可回放的越界路径做局部修复，再独立复验。'

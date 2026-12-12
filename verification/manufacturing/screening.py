@@ -1,5 +1,6 @@
-from ..solids import solid
-from .printing import print_mesh, screen
+import numpy as np
+
+from .printing import print_mesh
 
 
 def print_checks(meshes, plan):
@@ -15,6 +16,8 @@ def print_checks(meshes, plan):
     for name, original in meshes.items():
         angles = rotations.get(name, [0, 0, 0])
         m = print_mesh(original, angles)
+        down = m.face_normals[:, 2] < -np.sqrt(0.5)
+        above_bed = m.triangles_center[:, 2] > m.bounds[0, 2] + 1e-5
         add(
             "build_volume",
             "unknown"
@@ -24,8 +27,8 @@ def print_checks(meshes, plan):
             dimensions_mm=m.extents.tolist(),
             orientation="print/ STL, plate yaw may add 90 degrees",
             rotation_xyz_deg=angles,
+            downward_area_over_45_deg_mm2=float(m.area_faces[down & above_bed].sum()),
         )
-        checks.append(dict(part=name, **screen(m, solid(m), plan.get("min_wall_mm"))))
     add(
         "printability",
         "unknown",

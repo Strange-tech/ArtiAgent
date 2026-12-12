@@ -130,7 +130,7 @@ class MotionFirst(unittest.TestCase):
 
     def test_travel_beats_minor_failures(self):
         a, b = report(), report()
-        a["checks"].extend([dict(stage="wall_samples", status="fail")] * 12)
+        a["checks"].extend([dict(stage="print_export", status="fail")] * 12)
         b["checks"][1]["status"] = "fail"
         b["checks"][2]["coverage"] = "fail"
         self.assertLess(score(a), score(b))

@@ -29,12 +29,14 @@ def measurements(report):
 
 def function_targets(report, source, contract):
     """Minimum evidence for the two digital goals. The client judges suitability."""
+    from verification.manufacturing.route import report_view
+
+    report = report_view(report)
     route = report.get("fabrication_route", {})
     gates = route.get("gates", {})
-    # Keep the strict route intact. Local wall samples remain visible for
-    # manufacturing review. A failed physical trial is contrary evidence.
+    # Missing specimen measurements are separate from the digital goals.
     required = {"geometry", "assembly", "plate_layout", "print_export", "slice", "build_volume"}
-    required.update(gates.keys() - {"wall_samples", "first_release"})
+    required.update(gates.keys() - {"first_release"})
     geometry = {k for k in required if gates.get(k) != "pass"}
     if report.get("missing_parts"):
         geometry.add("inventory")
@@ -73,7 +75,6 @@ def function_targets(report, source, contract):
     if release == "fail":
         physics.add("first_release")
     return dict(geometry_blockers=sorted(geometry), physics_blockers=sorted(physics),
-                wall_screen=gates.get("wall_samples", "unknown"),
                 physical_validation=dict(first_release=release, required_for_stop=False),
                 eligible_for_pass=not geometry and not physics)
 

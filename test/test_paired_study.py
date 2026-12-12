@@ -16,7 +16,6 @@ def row(**kw):
         mode="bounded",
         assembly="pass",
         range="unknown",
-        wall="fail",
         silhouette_pct="0.03",
         worst_view_pct="0.05",
         solid_xor_pct="1.6",

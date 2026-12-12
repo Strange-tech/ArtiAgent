@@ -10,6 +10,7 @@ from .local_geometry import measure, neighborhood
 from .mechanisms import rank
 from .missing_constraints import identify
 from .operation import operation_options
+from .parameters import stock_allowance
 
 
 def analyze_joint(work, joint, region, wall, gap, policy=None):
@@ -81,7 +82,7 @@ def analyze(work, *, region=None):
     from verification.motion_range import policies
 
     rules = policies(source, contract.get("independent_c2", {}).get("overrides"))
-    wall = float(contract["fixed_plan"]["min_wall_mm"])
+    wall = stock_allowance(contract["fixed_plan"])
     gap = contract["gap_mm"]
     rows = []
     for joint in source["joints"]:
@@ -98,7 +99,7 @@ def analyze(work, *, region=None):
     return dict(
         version=2,
         verified=False,
-        min_wall_mm=wall,
+        stock_allowance_mm=wall,
         gap_mm=gap,
         scope=(
             "Source geometry only. Needs are finite observed escapes at the tested scale. "

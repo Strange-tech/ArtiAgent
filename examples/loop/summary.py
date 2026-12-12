@@ -23,7 +23,6 @@ def tests(row):
         basic_stops_assembly=body and axial and current("assembly"),
         range_pass=current("range"),
         range_fail=ok and row["range"] == "fail",
-        wall=current("wall"),
     )
 
 

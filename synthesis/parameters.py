@@ -4,6 +4,14 @@ import math
 from math import isfinite
 
 
+def stock_allowance(fixed_plan):
+    """Size guides and stops. Older contracts can supply a different allowance."""
+    value = fixed_plan.get("min_wall_mm", 1.0)
+    if type(value) not in (float, int) or not isfinite(value) or value <= 0:
+        raise ValueError("Expected a positive finite design allowance")
+    return float(value)
+
+
 def journal_fit(shaft_mm, gap_mm, shaft_error_mm, bore_error_mm, max_bore_mm=None):
     """Maximize the worst-case margin to either radial gap limit.
 

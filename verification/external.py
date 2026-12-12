@@ -10,6 +10,7 @@ from modeling.export import save
 from modeling.sandbox import IDENT
 
 from .manufacturing.printing import slice_plates
+from .manufacturing.route import report_view
 from .repack import repack
 from .solids import load_volume
 
@@ -65,6 +66,7 @@ def _select(row, fields):
 
 def categories(report, measured=None):
     """Index C2 evidence by question. Never promote a finite probe to a verdict."""
+    report = report_view(report)
     offline = measured is not None
     data = measured if offline else report
     stage_counts = {}
@@ -83,7 +85,7 @@ def categories(report, measured=None):
         "constraint_integrity": group("play", "search", "bound", "independent_c2",
                                       "retention", "thread_pull", "physical", "retention_path", "angle_holding"),
         "assemblability": group("assembly", "co_print_gap", "thread_fit", "fabrication_route"),
-        "manufacturability": group("wall_samples", "printability", "print_export",
+        "manufacturability": group("printability", "print_export",
                                     "build_volume", "plate_layout", "slice"),
     }
     groups["geometry_validity"]["missing"] = data.get("missing", report.get("missing_parts", []))

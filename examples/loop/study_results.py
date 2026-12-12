@@ -82,7 +82,6 @@ def detail(base, k, arm):
         row.update(
             mode=mode,
             unit="deg" if scale != 1 else "mm",
-            wall=stage(r, "wall_samples"),
             steps_passed=sum(
                 x["stage"] == "assembly" and x["status"] == "pass"
                 for x in r.get("checks", [])

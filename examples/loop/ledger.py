@@ -67,7 +67,6 @@ def builds(d):
                 assembly=stage(r, "assembly"),
                 interfaces=stage(r, "interface"),
                 preservation=stage(r, "preservation"),
-                wall=stage(r, "wall_samples"),
                 silhouette_pct=r.get("appearance", {}).get("silhouette_pct", ""),
                 suggested_actions=" ".join(str(x.get("action", "")) for x in tasks),
                 failed_installations=" ".join(

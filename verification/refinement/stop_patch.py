@@ -9,6 +9,7 @@ import numpy as np
 import trimesh
 from scipy.spatial import cKDTree
 
+from synthesis.parameters import stock_allowance
 from verification.analysis import current, read
 from verification.finite_motion.coverage import PairPaths
 from verification.finite_motion.paths import Exhausted, edge, transform
@@ -117,7 +118,7 @@ def propose(work, joint, side, target, limit=2, budget=240):
         raise ValueError("Choose grounded stock assigned to the parent")
     boxes = link_boxes(read(work / "edit_region.json"), [j["parent"]])
     c = read(work / "constraints.json")
-    wall = float(c["fixed_plan"]["min_wall_mm"])
+    wall = stock_allowance(c["fixed_plan"])
     gap = float(c["gap_mm"][0])
     tol = end["tolerance"]
     out = dict(

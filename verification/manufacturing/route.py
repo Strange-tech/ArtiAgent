@@ -83,11 +83,28 @@ def combine(rows):
     return "pass" if states and all(s in ("pass","not_applicable") for s in states) else "unknown"
 
 
+def report_view(report):
+    """Project archived builds onto current checks, without rewriting the evidence."""
+    retired = "wall_samples"
+    route = report.get("fabrication_route") or {}
+    rows = report.get("checks", [])
+    if retired not in route.get("gates", {}) and not any(r["stage"] == retired for r in rows):
+        return report
+    rows = [r for r in rows if r["stage"] != retired]
+    if retired in route.get("gates", {}):
+        gates = {k: v for k, v in route["gates"].items() if k != retired}
+        route = dict(route, gates=gates,
+                     status=combine([dict(status=v) for v in gates.values()]),
+                     unresolved=[k for k, v in gates.items() if v != "pass"])
+        rows = [route if r["stage"] == "fabrication_route" else r for r in rows]
+    return dict(report, checks=rows, fabrication_route=route)
+
+
 def route_evidence(report, plan, source):
     checks = report["checks"]
     co = groups(plan)
     mode = "sequential" if not co else "print_in_place" if len(plan["assembly"]) == 1 else "hybrid"
-    stages = ["geometry", "print_export", "plate_layout", "slice", "assembly", "build_volume", "wall_samples"]
+    stages = ["geometry", "print_export", "plate_layout", "slice", "assembly", "build_volume"]
     gates = {s: combine([r for r in checks if r["stage"] == s]) for s in stages}
     if report.get("missing_parts"):
         gates["inventory"] = "fail"

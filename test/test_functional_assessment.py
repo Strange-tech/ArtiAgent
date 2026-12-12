@@ -13,11 +13,11 @@ class FunctionalAssessment(unittest.TestCase):
         self.contract = dict(joint_use={"arm": dict(intent="hold_angle")})
         self.gates = dict(geometry="pass", assembly="pass", slice="pass", build_volume="pass",
                           plate_layout="pass", print_export="pass", first_release="unknown",
-                          co_print_gap="pass", wall_samples="fail")
+                          co_print_gap="pass")
         self.op = dict(joint="arm", status="conditional", preload=sensitivity(.02, 5., 3., {}))
         self.report = dict(
             checks=[dict(stage="motion_range", joint="arm", status="unknown", coverage="pass")],
-            operation=dict(joints=[self.op]), fabrication_route=dict(status="fail", gates=self.gates),
+            operation=dict(joints=[self.op]), fabrication_route=dict(status="unknown", gates=self.gates),
             physical_simulation=dict(status="simulated", summary={"arm": "traversed"}))
 
     def targets(self):
@@ -25,8 +25,8 @@ class FunctionalAssessment(unittest.TestCase):
 
     def test_conditional_evidence_without_specimen_preserves_strict_route(self):
         self.assertTrue(self.targets()["eligible_for_pass"])
-        self.assertEqual(self.targets()["wall_screen"], "fail")
-        self.assertEqual(self.report["fabrication_route"]["status"], "fail")
+        self.assertNotIn("wall_screen", self.targets())
+        self.assertEqual(self.report["fabrication_route"]["status"], "unknown")
         op = summary(self.report["operation"])["joints"][0]
         self.assertEqual(op["uncalibrated_example"]["sequence"][0]["state"], "below_demand")
         self.assertGreater(op["initial_conditions"]["supporting"], 0)

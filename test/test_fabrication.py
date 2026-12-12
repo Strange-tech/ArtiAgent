@@ -57,9 +57,47 @@ class FabricationTests(unittest.TestCase):
         motion = next(x for x in result if x["stage"] == "motion")
         self.assertEqual(motion["status"], "fail")
         self.assertAlmostEqual(motion["findings"][0]["position"], 0)
-        self.assertTrue(
-            any(x["stage"] == "wall_samples" and x["status"] == "fail" for x in result)
-        )
+        self.assertNotIn("wall_samples", {x["stage"] for x in result})
+        volumes = [x for x in result if x["stage"] == "build_volume"]
+        self.assertEqual(len(volumes), 2)
+        self.assertTrue(all("downward_area_over_45_deg_mm2" in x for x in volumes))
+
+    def test_archived_checks_do_not_return_as_agent_warnings(self):
+        from generation.cli import summarize
+        from verification.external import categories
+        from verification.refinement.priority import advice, score
+
+        route = dict(stage="fabrication_route", status="fail",
+                     gates=dict(assembly="pass", slice="unknown", wall_samples="fail"),
+                     unresolved=["slice", "wall_samples"])
+        old = dict(status="failure", directory=".", renders=[dict(part="pad")],
+                   checks=[dict(stage="wall_samples", status="fail", part="pad"), route],
+                   fabrication_route=route)
+        before = json.dumps(old)
+        info = summarize(old, False)
+        self.assertEqual(info["fabrication_route"]["unresolved"], ["slice"])
+        self.assertEqual(info["fabrication_route"]["status"], "unknown")
+        self.assertNotIn("wall_samples", json.dumps(info))
+        self.assertNotIn("wall_samples", json.dumps(categories(old, {})))
+        self.assertNotIn("inspect_wall_screen", json.dumps(advice(old)))
+        self.assertEqual(score(old)[-2:], [0, 1])
+        self.assertEqual(json.dumps(old), before)
+
+    def test_no_thickness_setting_required(self):
+        from generation.session import validate_contract
+        from synthesis.parameters import stock_allowance
+        from verification.manufacturability import print_checks
+
+        config = dict(fixed_plan={}, edit_region=dict(boxes_mm=[[[0,0,0],[1,1,1]]]),
+                      gap_mm=[.1,.3])
+        validate_contract(config, dict(links={"a": {}}, joints=[]))
+        self.assertEqual(stock_allowance(config["fixed_plan"]), 1.)
+        self.assertEqual(stock_allowance({"min_wall_mm": .8}), .8)
+        mesh = trimesh.creation.box([10,10,.2])
+        a = print_checks({"body":mesh}, {})
+        b = print_checks({"body":mesh}, {"min_wall_mm": 5.})
+        self.assertEqual(a,b)
+        self.assertEqual([x["stage"] for x in a], ["build_volume", "printability"])
 
     def test_transform_and_pose(self):
         with TemporaryDirectory() as tmp:

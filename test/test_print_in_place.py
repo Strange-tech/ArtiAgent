@@ -81,7 +81,7 @@ class PrintInPlace(unittest.TestCase):
             root=Path(d)
             for n,m in self.meshes.items():m.export(root/(n+".stl"))
             report=dict(directory=d, checks=[dict(stage=s,status="pass") for s in
-                ("geometry","assembly","plate_layout","print_export","build_volume","wall_samples","co_print_gap")])
+                ("geometry","assembly","plate_layout","print_export","build_volume","co_print_gap")])
             report["checks"] += [dict(stage="motion_range",joint="pivot",coverage="pass"),
                                  dict(stage="slice",status="pass",toolpath_sha256="a"*64)]
             path=root/"trials.json";path.write_text("{}")
@@ -109,7 +109,7 @@ class PrintInPlace(unittest.TestCase):
                           digest="coupon",joints=[dict(name="pivot",type="continuous",axis=[0,0,1],
                           origin_mm=[0,0,0],parent="ground",child="spin",limits=[-3.14159,3.14159])])
             save(root/"source.json",source)
-            save(root/"plan.json",dict(self.plan,min_wall_mm=.3,print_rotation_deg={"ring":[0,0,0]},
+            save(root/"plan.json",dict(self.plan,print_rotation_deg={"ring":[0,0,0]},
                  interfaces=[dict(parts=["ring","pin"],gap_mm=[.35,.65])]))
             for n,m in self.meshes.items():
                 m.export(root/"inputs"/(n+".stl"))
@@ -121,6 +121,7 @@ class PrintInPlace(unittest.TestCase):
                 report=compile_design(root)
             route=report["fabrication_route"]
             self.assertEqual(route.get("mode"),"print_in_place",report["checks"][-2:])
+            self.assertNotIn("wall_samples", route["gates"])
             self.assertEqual(route["gates"]["assembly"],"pass")
             self.assertEqual(route["gates"]["co_print_gap"],"pass")
             self.assertEqual(route["gates"]["slice"],"unknown")

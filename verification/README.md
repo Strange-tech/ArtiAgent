@@ -135,7 +135,7 @@ python -m verification.range_audit outputs/c1-rerun-ihFp3NaC --output outputs/ra
 | [motion_coverage.py](motion_coverage.py) | 沿指定关节轴自适应检查运动路径 | 一次移动一个关节，其余保持零位 |
 | [assemblability.py](assemblability.py)、thread_motion | 按给定顺序检查直线安装、螺旋旋入、退出和轴向防脱 | 不自动搜索全部装配顺序，未模拟弹性卡扣 |
 | preservation | 比较指定编辑区域外的体积差 | 未提供 edit_region.json 时标记未知 |
-| [manufacturability.py](manufacturability.py)、manufacturing | 朝向、壁厚采样、接触面、排板、分件 STL、3MF、可选切片 | 薄边可能误报，平面接触不等于真实首层附着 |
+| [manufacturability.py](manufacturability.py)、manufacturing | 朝向、悬垂面积、接触面、排板、分件 STL、3MF、可选切片 | 平面接触不等于真实首层附着 |
 | [physics](physics/) | 完整 verify 对装配 STL 做自由刚体接触试验。独立 simulate 仍支持手工基本体 | 逐关节施载，记录投影行程、偏移和穿入。无动力学认证或自动打印放行 |
 
 ## 扩展检查
@@ -144,7 +144,7 @@ python -m verification.range_audit outputs/c1-rerun-ihFp3NaC --output outputs/ra
 
 ## 读取证据
 
-每轮创建 `runs/build-*/`。根目录 STL 是装配零位，print/ 中的 STL 是摆放后的打印姿态。失败网格隔离在 rejected/。缺件时继续执行独立检查。通过 query 请求局部剖面、相交体积或异常边，并查看返回的 PNG。装配运动使用装配坐标，壁厚位置使用打印坐标。
+每轮创建 `runs/build-*/`。根目录 STL 是装配零位，print/ 中的 STL 是摆放后的打印姿态。失败网格隔离在 rejected/。缺件时继续执行独立检查。通过 query 请求局部剖面、相交体积或异常边，并查看返回的 PNG。装配运动使用装配坐标，排板使用打印坐标。
 
 compile 按完整 design.py、源网格和 Blender 渲染环境识别可复用的零件。只改计划时可以复用未变的零件。修改任意建模代码或源网格后会重新渲染全部零件，避免遗漏 Python 中的动态依赖。网格及检查条件不变时仍可复用成对查询。验收使用 verify 重新渲染并计算全部检查。两者都输出摘要及完整报告路径。status 只读历史记录，无法证明当前编辑后的结果。
 
@@ -185,7 +185,7 @@ python -m verification.compare_runs NEW_BATCH/* --output comparison.csv
 
 宿主可在 freeze 的合同中加入 `"adaptive_region": {}`。宿主先冻结原地标，再按原始零位与每轴九个姿态寻找受保护材料的重叠。将重叠体积映射回两个零件各自的静止坐标，候选盒向外扩 padding_mm（默认 0.8 mm），选择累计新增开放材料比例较小的一侧。最多重复 rounds（默认 12）轮。每个链接额外开放的原材料体积不超过原件的 max_fraction（默认 0.30）。这个上限不约束空域大小，也不保证全局最小改动。原合同和扩展合同分别记录。未解决的冲突和无效输入仍会阻断。生成客户端不能扩大编辑范围。
 
-固定连接支持将固定子链接并入父链接对应的同一个打印件。预处理按近邻表面尝试生成桥接实体，默认 bridge_mm 为 5。生成器可以读取 region_policy.json 的 fixed 条目，通过 asset(bridge_asset) 导入桥接网格并与两侧材料求并，并在 plan.fused 中声明子链接到输出件的映射。保持检查对合并后的原材料并集和该组授权区域计算，原窗口下也单独计算。验证要求成品材料连通并与两侧源材料均有正体积交集。局部保真、薄壁和载荷另计。独立零件的固定连接缺少证明时为未决。
+固定连接支持将固定子链接并入父链接对应的同一个打印件。预处理按近邻表面尝试生成桥接实体，默认 bridge_mm 为 5。生成器可以读取 region_policy.json 的 fixed 条目，通过 asset(bridge_asset) 导入桥接网格并与两侧材料求并，并在 plan.fused 中声明子链接到输出件的映射。保持检查对合并后的原材料并集和该组授权区域计算，原窗口下也单独计算。验证要求成品材料连通并与两侧源材料均有正体积交集。局部保真和载荷另计。独立零件的固定连接缺少证明时为未决。
 
 带自适应合同的生成默认启用 auto_route，也可以在普通计划中逐步启用。先检查原直线路径，必要时搜索轴向撤出长度、侧向离开及绕世界轴转动的候选。显式 route 可指定多段平移和旋转。每段用位移上界细分检查，最终射线必须通到全部已装件包围盒之外。螺纹旋入段独立保留。order 在倒序拆件中搜索安装顺序。报告中的路线按退出方向记录，安装时反向回放。手部、工具、弹性和摩擦不在此路径检查内。搜索失败仅针对检查过的候选。
 
@@ -250,7 +250,7 @@ python main.py c2-compare outputs/c1-rerun-ihFp3NaC --output outputs/my-c2-study
 自定义切片使用 `BAMBU_MACHINE_JSON`、`BAMBU_PROCESS_JSON`、`BAMBU_FILAMENT_JSON`
 指定的匹配预设。建议使用已核对的完整预设。macOS 默认发现标准安装路径，也可设置
 `BAMBU_STUDIO_BIN`。只生成本地切片，不向打印机提交任务。未配置时仍可生成预览。设置 `ARTIAGENT_SKIP_SLICING=1` 可明确禁止启动切片器，切片项记为未知。
-每次完整构建的 `report.json → fabrication_route` 汇总装配、几何、排板、壁厚筛查及切片证据。
+每次完整构建的 `report.json → fabrication_route` 汇总装配、几何、排板及切片证据。
 原位打印还检查组内各实体的最近净空和规定行程。切片成功不能预测材料粘连、桥接下垂或首次释放。
 
 实测原位件后，宿主可用 `ARTIAGENT_PRINT_TRIALS_JSON` 指定独立的试件记录文件。
@@ -282,7 +282,7 @@ python main.py c2-evaluate "$BUILD" --dynamics --bidirectional --cycles 3 --fine
 
 `--slice-a1` 从本机 Bambu Studio 的 BBL 配置库解析 A1 0.4 mm、Bambu PLA Basic @BBL A1、0.20mm Standard @BBL A1 和 Textured PEI Plate。保留指定打印姿态和共印单元，按 256 × 256 × 256 mm 重新排板，禁用切片器的自动旋转和重新排板。不自动添加支撑。检查每盘 G-code 挤出、模型墙、首层打印单元清单、边界、重量和实际生效的参数。共印单元可能含多个壳体，首层清单无法证明每个内部细节都被切出。
 
-设 `ARTIAGENT_BAMBU_PRESET=a1-pla` 可在常规编译中选择同一预设。macOS 默认读取标准应用路径，其他路径可用 `BAMBU_STUDIO_BIN`。使用自定义三份 JSON 时先取消内置预设。缺件不启动切片。单独复测和启用内置预设后的诊断切片可与支撑、壁厚等检查并行给出证据，保留全部原始问题。原位件仍需实物验证首次释放。不会连接打印机。
+设 `ARTIAGENT_BAMBU_PRESET=a1-pla` 可在常规编译中选择同一预设。macOS 默认读取标准应用路径，其他路径可用 `BAMBU_STUDIO_BIN`。使用自定义三份 JSON 时先取消内置预设。缺件不启动切片。单独复测和启用内置预设后的诊断切片可与支撑等检查并行给出证据，保留全部原始问题。原位件仍需实物验证首次释放。不会连接打印机。
 
 ### 自由刚体动力学
 

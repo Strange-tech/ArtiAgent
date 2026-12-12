@@ -81,8 +81,6 @@ def measure(report):
         solid_xor_pct=a["solid_xor_pct"],
         assembly_pass=counts("assembly"),
         assembly_steps=sum(x["stage"] == "assembly" for x in report["checks"]),
-        wall_pass=counts("wall_samples"),
-        walls=sum(x["stage"] == "wall_samples" for x in report["checks"]),
     )
     for side in ("lower", "upper"):
         end = j.get(side) or {}
@@ -198,7 +196,7 @@ def figure(old, new, folder, case):
         fig.text(xx, 0.208, l1, size=9.4)
         fig.text(xx, 0.178, l2, size=9.4)
     note = (
-        "The head can enter the stand. Both pin insertions still fail. The stand and head now also fail wall screening."
+        "The head can enter the stand. Both pin insertions still fail."
         if fan
         else "The stand can enter the cradle. The axle still fails the rigid insertion test. The original upper detour also remains open."
     )

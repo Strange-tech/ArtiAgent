@@ -33,7 +33,6 @@
     "volume_tolerance_mm3": 0.04
   },
   "fixed_plan": {
-    "min_wall_mm": 1.0,
     "bed_mm": [
       256,
       256,

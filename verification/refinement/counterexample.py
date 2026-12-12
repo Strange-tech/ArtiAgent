@@ -5,6 +5,7 @@ from collections import Counter
 
 from .constraint_analysis import apply_box, patches, relief, variants
 from modeling.export import save
+from synthesis.parameters import stock_allowance
 from verification.analysis import current, read
 from verification.finite_motion.coverage import coverage
 from verification.finite_motion.paths import recheck
@@ -251,7 +252,7 @@ def describe(meshes, plan, src, report, joint, target, contract, limit, region):
     p = probe(report, joint)
     c = p["contract"]
     margin = contract["gap_mm"][0]
-    wall = contract["fixed_plan"]["min_wall_mm"]
+    wall = stock_allowance(contract["fixed_plan"])
     if target not in meshes:
         raise ValueError("Unknown edit target")
     represented = groups(src, plan)[plan["parts"][target]]

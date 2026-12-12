@@ -18,6 +18,15 @@ def emit(obj):
 def summarize(report, verified):
     from verification.validation import blockers
 
+    from verification.manufacturing.route import report_view
+
+    view = report_view(report)
+    if view is not report:
+        from verification.compiler import checks_status
+        from verification.external import categories
+        report = view
+        report["status"] = checks_status(report["checks"])
+        report["categories"] = categories(report)
     issues = blockers(report)
     counts = Counter((c["stage"], c["status"]) for c in report["checks"])
     if issues:
@@ -54,7 +63,6 @@ def summarize(report, verified):
                     "error",
                     "stock_diagnosis",
                     "topology",
-                    "sampled_min_mm",
                     "location_mm",
                     "required_mm",
                     "no_flat_contact",
