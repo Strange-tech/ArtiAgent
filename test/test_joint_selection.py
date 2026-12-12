@@ -49,6 +49,7 @@ class Guides(unittest.TestCase):
         self.assertEqual(docs["stage"], "fabrication")
         self.assertEqual(docs["contract"], {"compile_limit": 1})
         self.assertTrue(docs["joint_selection"])
+        self.assertEqual(docs["optimization"], (session.ROOT / "skills/refinement.md").read_text())
         self.assertEqual(set(docs["references"]), self.topics)
         for topic in self.topics:
             with self.subTest(topic=topic):

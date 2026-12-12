@@ -89,11 +89,11 @@ def make(root):
     page = """<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ArtiAgent · 行程与外观</title><style>
 *{box-sizing:border-box}body{margin:0 auto;padding:32px 22px 60px;max-width:1150px;font:16px/1.65 system-ui;color:#163345}header{font-size:13px;letter-spacing:.13em;color:#08776f;font-weight:650}h1{font-size:clamp(23px,4vw,36px);margin:.35em 0}nav{display:flex;gap:7px;flex-wrap:wrap;margin:20px 0}button{font:inherit;font-size:14px;color:#163345;background:white;border:1px solid #b7c6cc;border-radius:6px;padding:5px 12px;cursor:pointer}button[aria-pressed=true],#play{background:#154459;color:white}#views{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:16px}iframe{display:block;border:none;width:100%;height:clamp(260px,42vh,510px);border-radius:8px}strong{display:block;margin:7px 0}small{color:#476274}img{width:100%;margin-top:15px}#play{margin-right:12px}p{max-width:58em}@media(max-width:650px){#views{grid-auto-flow:row}iframe{height:255px}}</style>
-<header>ARTIAGENT   /   C1 · C2 · C3</header><nav></nav><h1></h1><p></p><button id="play">暂停</button><small>自动播放输入规定的运动。拖动旋转视角，滚轮缩放。动画不代表接触仿真。</small><div id="views"></div><img alt="实际网格剖面和验证结果"><script>
+<header>ARTIAGENT   /   C1 · C2</header><nav></nav><h1></h1><p></p><button id="play">暂停</button><small>自动播放输入规定的运动。拖动旋转视角，滚轮缩放。动画不代表接触仿真。</small><div id="views"></div><img alt="实际网格剖面和验证结果"><script>
 const data=DATA,nav=document.querySelector('nav'),views=document.querySelector('#views'),play=document.querySelector('#play');
 let running=true,t=0,last=0;
 function select(i){let d=data[i];[...nav.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i));document.querySelector('h1').textContent=d.title;document.querySelector('p').textContent=d.note;t=0;views.replaceChildren();
-d.models.forEach((m,k)=>{let box=document.createElement('div'),label=document.createElement('strong'),f=document.createElement('iframe');label.textContent=d.models.length===1?'虚拟关节':k?'C3 离线修订后':'原有 C1 候选';f.title=label.textContent;f.srcdoc=m;box.append(label,f);views.append(box)});
+d.models.forEach((m,k)=>{let box=document.createElement('div'),label=document.createElement('strong'),f=document.createElement('iframe');label.textContent=d.models.length===1?'虚拟关节':k?'C2 离线修订后':'原有 C1 候选';f.title=label.textContent;f.srcdoc=m;box.append(label,f);views.append(box)});
 let im=document.querySelector('img');im.hidden=!d.image;if(d.image)im.src='data:image/png;base64,'+d.image}
 data.forEach((d,i)=>{let b=document.createElement('button');b.textContent=d.name;b.onclick=()=>select(i);nav.append(b)});
 play.onclick=()=>{running=!running;play.textContent=running?'暂停':'继续'};

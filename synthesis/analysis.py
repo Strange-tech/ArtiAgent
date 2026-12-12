@@ -9,6 +9,7 @@ from .installation_sites import find_sites
 from .local_geometry import measure, neighborhood
 from .mechanisms import rank
 from .missing_constraints import identify
+from .operation import operation_options
 
 
 def analyze_joint(work, joint, region, wall, gap, policy=None):
@@ -82,6 +83,18 @@ def analyze(work, *, region=None):
     rules = policies(source, contract.get("independent_c2", {}).get("overrides"))
     wall = float(contract["fixed_plan"]["min_wall_mm"])
     gap = contract["gap_mm"]
+    rows = []
+    for joint in source["joints"]:
+        if joint["type"] == "fixed":
+            continue
+        name = joint["name"]
+        row = analyze_joint(work, joint, region, wall, gap, rules[name])
+        use = contract.get("joint_use", {}).get(name)
+        if use:
+            row["operation"] = operation_options(
+                row, use, contract["fixed_plan"].get("process") or {}
+            )
+        rows.append(row)
     return dict(
         version=2,
         verified=False,
@@ -94,11 +107,7 @@ def analyze(work, *, region=None):
             "target obstructions first. Recheck actual geometry, assembly, travel, play "
             "and connector retention after edits. Use the frozen travel policy for stops. Holding under load needs separate evidence."
         ),
-        joints=[
-            analyze_joint(work, j, region, wall, gap, rules[j["name"]])
-            for j in source["joints"]
-            if j["type"] != "fixed"
-        ],
+        joints=rows,
     )
 
 
@@ -121,7 +130,7 @@ def summary(report):
     for j in report["joints"]:
         row = {
             k: j[k]
-            for k in ("joint", "joint_type", "state", "reason", "local_to_world")
+            for k in ("joint", "joint_type", "state", "reason", "local_to_world", "operation")
             if k in j
         }
         if "travel" in j:

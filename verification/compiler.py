@@ -1,9 +1,11 @@
 """Compile an isolated Blender design into a separate set of candidate STLs and an audit report."""
 
 import json
+import os
 import tempfile
 import time
 import traceback
+from functools import partial as bind
 from pathlib import Path
 
 import trimesh
@@ -11,16 +13,19 @@ import trimesh
 from modeling.blender import render_part
 from modeling.export import save
 from modeling.sandbox import IDENT
+from synthesis.boolean_trace import summary as boolean_summary
 
+from .manufacturing.route import print_units, groups as co_print_groups, clearance_rows, route_evidence
 from .checks import inspect
 from .motion_range import host_policies
 from .geometry import topology
 from .incremental import Cache, revision
 from .inventory import inventory, resolve_retention
 from .manufacturability import export_plates, orientations, plate_checks
-from .physics import physical_evidence
+from .physics import physical_evidence, full_evidence
 from .preservation import preservation
 from .solids import load_volume
+from .stock_loss import diagnose
 
 
 def checks_status(checks):
@@ -43,6 +48,7 @@ def compile_design(work, *, full=False):
         "print_ready": False,
         "directory": str(out),
         "checks": [],
+        "c1_booleans": {},
         "physical_simulation": physical_evidence(),
     }
     cache = Cache(work, out, full)
@@ -93,12 +99,13 @@ def compile_design(work, *, full=False):
             raise ValueError(
                 "Part names must be unique on case-insensitive filesystems"
             )
+        renderer = bind(render_part, draft=False) if full else render_part
         for part in parts:
             stage = f"render/{part}"
             progress(stage)
             start = time.monotonic()
             try:
-                mesh, removed, reused = cache.render(part, render_part, load_volume)
+                mesh, removed, reused = cache.render(part, renderer, load_volume)
             except Exception as exc:  # noqa: BLE001 - preserve independent part diagnostics
                 failure = {
                     "stage": stage,
@@ -115,8 +122,10 @@ def compile_design(work, *, full=False):
                 if rejected.exists():
                     failure["diagnostic_only"] = str(rejected.relative_to(out))
                     try:
-                        failure["topology"] = topology(
-                            trimesh.load(rejected, force="mesh"), source["joints"]
+                        broken = trimesh.load(rejected, force="mesh")
+                        failure["topology"] = topology(broken, source["joints"])
+                        failure["stock_diagnosis"] = diagnose(
+                            work, part, plan, source, broken
                         )
                     except (
                         ValueError,
@@ -128,6 +137,11 @@ def compile_design(work, *, full=False):
                         failure["diagnostic_error"] = str(diagnostic)
                 report["checks"].append(failure)
                 continue
+            finally:
+                # A failed render can still identify the first destructive operation.
+                trace = boolean_summary(out, part)
+                if trace:
+                    report["c1_booleans"][part] = trace
             meshes[part] = mesh
             report["renders"].append(
                 {
@@ -142,7 +156,12 @@ def compile_design(work, *, full=False):
         report["missing_parts"] = sorted(set(parts) - set(meshes))
         stage = "orientation"
         progress(stage)
-        angles = orientations(meshes, plan)
+        units, unit_plan = print_units(meshes, plan)
+        unit_angles = orientations(units, unit_plan)
+        unit_plan = dict(unit_plan, print_rotation_deg=unit_angles)
+        co = co_print_groups(plan)
+        angles = {member: angle for name, angle in unit_angles.items() for member in co.get(name, [name])}
+        report["checks"].extend(clearance_rows(meshes, plan))
         report["automatic_orientations"] = sorted(
             set(meshes) - set(plan.get("print_rotation_deg", {}))
         )
@@ -200,12 +219,12 @@ def compile_design(work, *, full=False):
                 )
         stage = "print_export"
         progress(stage)
-        plates, exported = export_plates(out, meshes, plan)
+        plates, exported = export_plates(out, units, unit_plan)
         report["checks"].extend(exported)
         report["print_directory"] = str(plates)
         stage = "plate_layout"
         progress(stage)
-        plate_checks(plates, meshes, plan, report["checks"], partial, progress)
+        plate_checks(plates, units, unit_plan, report["checks"], partial, progress)
         # A single declared gap cannot stand in for every joint on a multi-link design.
         covered = {
             frozenset(parts[n] for n in item["parts"])
@@ -226,6 +245,7 @@ def compile_design(work, *, full=False):
                     )
                 )
         contract_path = work / "constraints.json"
+        contract = {}
         if contract_path.exists():
             from .analysis import required
 
@@ -278,14 +298,70 @@ def compile_design(work, *, full=False):
                         reason=f"Cannot resolve independent hardware inventory: {exc}",
                     )
                 report["checks"].append(row)
+        if contract.get("joint_use") or plan.get("joint_operations"):
+            from .external import _measure
+            from .physics.operation import evaluate_operations
+
+            stage = "operation"
+            progress(stage)
+            report["operation"] = _measure(
+                lambda: evaluate_operations(meshes, plan, source, contract),
+                report.get("missing_parts", []),
+            )
+            # Untested clamp forces cannot certify the user-specified holding task.
+            for name, use in contract.get("joint_use", {}).items():
+                if use["intent"] == "hold_angle":
+                    item = next((j for j in report["operation"].get("joints", [])
+                                 if j["joint"] == name), {})
+                    report["checks"].append(dict(
+                        stage="angle_holding", joint=name,
+                        status="fail" if item.get("status") == "blocked" else "unknown",
+                        reason=item.get("reason", report["operation"].get("reason", "Missing evidence")),
+                    ))
+        if full and os.getenv("ARTIAGENT_LOADED_HOLD") == "1" and "operation" in report:
+            from .physics.loaded import screen as loaded_screen
+            from .external import _measure
+
+            stage = "loaded_hold"
+            progress(stage)
+            report["loaded_hold"] = _measure(
+                lambda: loaded_screen(meshes, plan, source, report["operation"],
+                                      out / "loaded_hold",
+                                      fine=os.getenv("ARTIAGENT_FREE_DYNAMICS") == "fine"),
+                report.get("missing_parts", []))
+        if full and not partial:
+            stage = "free_dynamics"
+            progress(stage)
+            report["physical_simulation"] = full_evidence(
+                meshes, plan, source, out, report["physical_simulation"]
+            )
+        if full and os.getenv("ARTIAGENT_ROBUSTNESS") == "1":
+            from .external import robustness_probes
+
+            stage = "robustness"
+            progress(stage)
+            report.update(robustness_probes(
+                lambda: meshes, plan, source, out,
+                fine=os.getenv("ARTIAGENT_FREE_DYNAMICS") == "fine",
+                missing=report.get("missing_parts", []), compact=True,
+            ))
+        report["fabrication_route"] = route_evidence(report, plan, source)
+        report["checks"].append(report["fabrication_route"])
         report["status"] = checks_status(report["checks"])
     except Exception as exc:  # noqa: BLE001 - emit a failure report at the compiler boundary
         report["checks"].append({"stage": stage, "status": "fail", "error": str(exc)})
         (out / "error.log").write_text(traceback.format_exc())
+    if "fabrication_route" not in report:
+        report["fabrication_route"] = dict(stage="fabrication_route", status="unknown",
+                                           reason="Build stopped before the complete manufacturing route was verified")
+        report["checks"].append(report["fabrication_route"])
     try:
         cache.save()
     except (OSError, ValueError, TypeError) as exc:
         report["cache"]["write_error"] = str(exc)
+    from .external import categories
+
+    report["categories"] = categories(report)
     save(out / "report.json", report)
     save(work / "report.json", report)
     progress("finished/" + report["status"])

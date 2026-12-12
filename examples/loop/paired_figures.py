@@ -38,7 +38,7 @@ def gauge(root):
             [
                 "Virtual pivot",
                 "C2 only  /  shoulder screw",
-                "C1 + C2 + C3  /  split hooks",
+                "C1 + C2  /  split hooks",
             ],
             meshes,
             views,
@@ -112,7 +112,7 @@ def matrix(root):
         fig.text(
             start,
             0.81,
-            ["C2 only", "C1 + C2 + C3"][a],
+            ["Checks only", "C1 + C2"][a],
             weight="bold",
             size=16,
             color=INK,
@@ -400,7 +400,7 @@ def slider(root):
             [
                 "Virtual slider",
                 "C2 only  /  dovetail",
-                "C1 + C2 + C3  /  recessed guide",
+                "C1 + C2  /  recessed guide",
             ][i],
             weight="bold",
             size=13,

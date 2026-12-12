@@ -11,7 +11,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import control
-from optimization.priority import score
 from modeling.export import save
 from verification.analysis import analyze, read
 from verification.incremental import digest, key, revision
@@ -23,10 +22,11 @@ REFERENCES = {
     "local_repair": "Repair an existing feature using the escape section and matched appearance views.",
     "joint_taxonomy": "Combine guidance, capture, holding, stops and compliance.",
     "retention_strategies": "Trace escape paths and secure the final closure.",
-    "assembly_strategies": "Choose an installation sequence and check access.",
+    "assembly_strategies": "Probe access, delaying a blocker or splitting a housing. Check closure and attachment.",
     "fdm_design_priors": "Size fits and printable features under process uncertainty.",
 }
 EDITABLE = {
+    "joint_operations",
     "parts",
     "interfaces",
     "assembly",
@@ -40,6 +40,8 @@ PROCESS = {
     "process",
     "bed_mm",
     "bed_provisional",
+    "separate_installation_required",
+    "print_in_place_gap_mm",
     "plate_margin_mm",
     "part_spacing_mm",
 }
@@ -64,7 +66,6 @@ def code():
         "generation",
         "modeling",
         "synthesis",
-        "optimization",
         "verification",
         "skills",
     ):
@@ -74,13 +75,17 @@ def code():
         for p in base.rglob("*"):
             if folder == "skills" and p.is_symlink():
                 raise ValueError("Symlinks not allowed in frozen guides")
-            if p.suffix in (".py", ".html", ".md") and p.is_file():
+            if p.suffix in (".py", ".html", ".md", ".cpp") and p.is_file():
                 files.append(p)
     return fingerprint(ROOT, files)
 
 
 def validate_contract(c, src):
+    from verification.physics.operation import validate_use
+    validate_use(c, src)
     if set(c) - {
+        "joint_use",
+        "preload_screen",
         "edit_region",
         "fixed_plan",
         "gap_mm",
@@ -101,7 +106,7 @@ def validate_contract(c, src):
         type(c["compile_limit"]) != int or c["compile_limit"] < 1
     ):
         raise ValueError("Expected positive compile limit")
-    from optimization.region_expansion import validate as validate_growth
+    from verification.refinement.region_expansion import validate as validate_growth
 
     validate_growth(c, src)
     region = c["edit_region"]
@@ -110,6 +115,12 @@ def validate_contract(c, src):
     fixed = c["fixed_plan"]
     if set(fixed) - PROCESS or not 0 < fixed["min_wall_mm"] < math.inf:
         raise ValueError("Supply a positive frozen wall limit and process settings")
+    if "separate_installation_required" in fixed and type(fixed["separate_installation_required"]) is not bool:
+        raise ValueError("separate_installation_required must be boolean")
+    if "print_in_place_gap_mm" in fixed:
+        gap = fixed["print_in_place_gap_mm"]
+        if type(gap) not in (int, float) or not 0 < gap < math.inf:
+            raise ValueError("Expected positive print_in_place_gap_mm")
     lo, hi = c["gap_mm"]
     if not 0 <= lo <= hi < math.inf:
         raise ValueError("Invalid host gap")
@@ -239,6 +250,8 @@ def check_plan(plan, c):
         )
     if not plan.get("parts") or not plan.get("assembly"):
         raise ValueError("Supply parts and assembly")
+    from verification.physics.operation import validate_plan
+    validate_plan(plan, c)
     for interface in plan.get("interfaces", []):
         if interface.get("gap_mm") != c["gap_mm"]:
             raise ValueError("Interface must use frozen gap_mm")
@@ -248,7 +261,10 @@ def check_plan(plan, c):
             for s in plan["assembly"][1:]
         ]
         plan = dict(plan, assembly=steps)
-    return dict(plan, **c["fixed_plan"])
+    from verification.manufacturing.route import groups
+    full = dict(plan, **c["fixed_plan"])
+    groups(full)
+    return full
 
 
 def audit(root):
@@ -298,7 +314,7 @@ def candidate(root, design, plan):
         dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("synthesis.json"),
     )
-    from optimization.region_expansion import apply, grants
+    from verification.refinement.region_expansion import apply, grants
 
     apply(w, read(root / "seed/constraints.json"), grants(root))
     store_design(w, design, full)
@@ -316,63 +332,14 @@ def design_of(w, c):
 
 def build(root, w, full):
     from .cli import summarize
+    from verification.feedback import for_agent, for_candidate
 
     report = evaluate(w, full=full, visual=True)
-    # Replay the same original paths for each revision, even after an edit
-    # region grant. Never replace the independent C2 tests with this screen.
-    from verification.analysis import current
-    from verification.source_replay import replay, feedback
-
-    from optimization.shape_preservation import global_change
-    from optimization.travel_feedback import detours, feedback as guide
-
-    guided = not control.enabled(root)
-    try:
-        assembly = current(w)
-    except (ValueError, RuntimeError, OSError, ArithmeticError, KeyError) as exc:
-        assembly = None
-        report["appearance"] = dict(status="unknown", reason=str(exc))
-        replayed = dict(state="unknown", reason=str(exc), joints=[])
-    if assembly is not None:
-        meshes, plan, src = assembly
-        try:
-            report["appearance"] = global_change(w, meshes, src)
-        except (ValueError, RuntimeError, OSError, ArithmeticError, KeyError) as exc:
-            report["appearance"] = dict(status="unknown", reason=str(exc))
-        if guided:
-            try:
-                replayed = replay(
-                    meshes, plan["parts"], read(root / "seed/synthesis.json")
-                )
-            except (
-                ValueError,
-                RuntimeError,
-                OSError,
-                ArithmeticError,
-                KeyError,
-            ) as exc:
-                replayed = dict(state="unknown", reason=str(exc), joints=[])
-    if not full:
-        try:
-            report["draft_detours"] = detours(report, assembly)
-        except (ValueError, RuntimeError, ArithmeticError, KeyError) as exc:
-            report["draft_detour_error"] = str(exc)
-    if guided:
-        report["refinement"] = guide(root, report, assembly)
-    else:
-        replayed = dict(state="withheld", joints=[])
-    report["source_replay"] = replayed
+    report.update(for_candidate(root, w, report, full=full, guided=not control.enabled(root)))
     save(Path(report["directory"]) / "report.json", report)
     save(w / "report.json", report)
     out = summarize(report, full)
-    if guided:
-        out["score"] = score(report)
-    out["draft_detours"] = report.get("draft_detours", {})
-    if "draft_detour_error" in report:
-        out["draft_detour_error"] = report["draft_detour_error"]
-    out["source_replay"] = feedback(replayed)
-    if "refinement" in report:
-        out["refinement"] = report["refinement"]
+    out.update(for_agent(report))
     out.update(
         candidate=w.name,
         revision=revision(w),
@@ -426,8 +393,11 @@ def build(root, w, full):
         ],
     )
     from verification.witnesses import collect
-    from .assessment import measurements
-    out["witnesses"] = collect(root, report, read(root / "seed/source.json"))
+    from .assessment import function_targets, measurements
+    source = read(root / "seed/source.json")
+    out["witnesses"] = collect(root, report, source)
+    if full:
+        out["function_targets"] = function_targets(report, source, read(root / "seed/constraints.json"))
     out["functional_measurements"] = measurements(report)
     return out
 
@@ -522,8 +492,8 @@ def select(root, mode, snapshot):
 
 
 def source_analysis(root, joint=None):
-    """Use the frozen report unless audited C3 grants changed the search domain."""
-    from optimization.region_expansion import grants, region
+    """Use the frozen report unless audited region grants changed the search domain."""
+    from verification.refinement.region_expansion import grants, region
     from synthesis.analysis import analyze, select, summary
 
     seed = root / "seed"
@@ -578,7 +548,8 @@ def manual_documents(root, reference=""):
         result.update(
             joint_selection=guide("mechanism_design"),
             fabrication=guide("fabrication"),
-            optimization=guide("optimization"),
+            # Retain the public field used by existing MCP clients.
+            optimization=guide("refinement"),
             references=dict(REFERENCES),
         )
     return result
@@ -609,7 +580,7 @@ def dispatch(root, mode, op, data):
                 else []
             )
             limit = contract["compile_limit"] if op == "compile" else 1
-            from optimization.counterexample import used
+            from verification.refinement.counterexample import used
 
             count = (
                 used(root)
@@ -675,7 +646,7 @@ def dispatch(root, mode, op, data):
             raise ValueError("Supply a source joint name")
         return source_analysis(root, data["joint"])
     if op == "inputs":
-        from optimization.region_expansion import grants, region
+        from verification.refinement.region_expansion import grants, region
 
         return dict(
             synthesis=None if control.enabled(root) else source_analysis(root),
@@ -716,12 +687,16 @@ def dispatch(root, mode, op, data):
     w = work(root)
     design, plan = design_of(w, c)
     if c.get("growth"):
-        from optimization.region_expansion import grants, region
+        from verification.refinement.region_expansion import grants, region
 
         if read(w / "edit_region.json") != region(c, grants(root)):
             raise ValueError(
                 "Active edit region differs from audited grants. Select a saved recipe."
             )
+    if op == "assembly_probe":
+        from verification.refinement.assembly_probe import inspect
+
+        return inspect(w, **data)
     if op == "edit_native" and "witness_id" in data:
         from verification.witnesses import locate
         from verification.incremental import revision as current_revision
@@ -750,23 +725,23 @@ def dispatch(root, mode, op, data):
             op = "stop_candidates" if action == "propose" else "apply_stop"
             data["side"] = evidence["side"]
         else:
-            from optimization.counterexample import probe
+            from verification.refinement.counterexample import probe
             current_search = probe(read(w / "report.json"), data["joint"])
             if (current_search.get("witness") or {}).get("path") != evidence["path"] or current_search.get("contract") != evidence["contract"]:
                 raise ValueError("This search differs from the current compiled repair objective. Use locate_witness to guide a local edit.")
     if op == "sector_candidates":
-        from optimization.sector_stop import propose
+        from verification.refinement.sector_stop import propose
 
         return propose(w, **data)
     if op == "stop_candidates":
-        from optimization.stop_patch import propose
+        from verification.refinement.stop_patch import propose
 
         return propose(w, **data)
     if op in ("apply_stop", "apply_sector"):
         if op == "apply_stop":
-            from optimization.stop_patch import edit
+            from verification.refinement.stop_patch import edit
         else:
-            from optimization.sector_stop import edit
+            from verification.refinement.sector_stop import edit
 
         revised, patch = edit(w, design, **data)
         full = checked_design(revised, plan, c)
@@ -775,14 +750,14 @@ def dispatch(root, mode, op, data):
             candidate=w.name, revision=revision(w), patch=patch, needs_compile=True
         )
     if op == "compare_design":
-        from optimization.refinement import consider
+        from verification.refinement.ranking import consider
 
         if set(data) != {"joint", "family", "rationale"}:
             raise ValueError("Provide joint, family, rationale")
         snapshot = key(dict(design=design, plan=plan))
         return consider(root, w, c, snapshot, **data)
     if op in ("region_probe", "expand_region"):
-        from optimization.region_expansion import request
+        from verification.refinement.region_expansion import request
 
         return request(root, w, c, commit=op == "expand_region", **data)
     if op == "edit_native":
@@ -814,7 +789,7 @@ def dispatch(root, mode, op, data):
 
         return query(w, data)
     if op in ("repair", "propose"):
-        from optimization.counterexample import repair
+        from verification.refinement.counterexample import repair
 
         result = repair(
             candidate,
@@ -858,10 +833,10 @@ def dispatch(root, mode, op, data):
         report["current"] = report.get("input_revision") == revision(w)
         return report
     if op == "optimize":
-        from optimization.grid import optimize
+        from verification.refinement.grid import optimize
 
         import math
-        from optimization.counterexample import used
+        from verification.refinement.counterexample import used
 
         count = math.prod(len(v) for v in data["grid"].values())
         if "compile_limit" in c and used(root) + count > c["compile_limit"]:
@@ -870,7 +845,7 @@ def dispatch(root, mode, op, data):
         if (w / "report.json").is_file():
             previous = read(w / "report.json")
             if previous.get("input_revision") == revision(w):
-                from optimization.priority import decision
+                from verification.refinement.priority import decision
 
                 choice = decision(previous, read(Path(result["best"]["report"])))
                 result["against_current"] = choice
@@ -955,6 +930,8 @@ def review(root, anchor, expected_head=None):
             out.update(
                 current_verification=True,
                 automatic_checks=result["automatic_checks"],
+                function_targets=result.get("function_targets", {}),
+                fabrication_route=result.get("fabrication_route", {"status":"unknown"}),
                 report=result["report"],
                 report_sha256=result["report_sha256"],
             )

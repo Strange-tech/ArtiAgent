@@ -31,7 +31,6 @@ def snapshot(folder):
         "modeling",
         "synthesis",
         "verification",
-        "optimization",
         "generation",
         "skills",
     ]:

@@ -11,7 +11,7 @@ from verification.step_range import blocking_margin
 def proposals(scene, feedback, play, tilt):
     witness = feedback['witness']
     if not witness or witness['status']!='clear' or scene.hashes!=feedback['files']:
-        raise ValueError('C3 requires a continuously verified witness on these exact STEP files')
+        raise ValueError('Stop refinement requires a continuously verified witness on these exact STEP files')
     nominal=feedback['nominal']
     contact=nominal['contact']
     offsets=np.asarray(witness['path'])[:,1:]

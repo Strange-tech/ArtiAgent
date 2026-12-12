@@ -3,7 +3,7 @@ import unittest
 
 import trimesh as tm
 
-from optimization.counterexample import (
+from verification.refinement.counterexample import (
     guard,
     operating_cases,
     operation_regression,
@@ -65,14 +65,14 @@ class PhysicalConstraints(unittest.TestCase):
         )
         balls = [dict(part="arm", height_mm=z, radius_mm=2.99) for z in zs]
 
-        def run(budget):
+        def run(budget, limit=3.0):
             return bound(
                 dict(arm=arm, base=base),
                 plan,
                 src,
                 "pivot",
                 [[1, 0, -6], [0, 1, 6], [0, 0, 0]],
-                3.0,
+                limit,
                 "guides",
                 balls,
                 extent_mm=1.3,
@@ -82,6 +82,7 @@ class PhysicalConstraints(unittest.TestCase):
             )
 
         self.assertEqual(run(30000)["status"], "pass")
+        self.assertEqual(run(30000, None)["status"], "measured")
         self.assertIsNone(run(1)["global_upper_mm"])
         balls[0]["radius_mm"] = 4
         with self.assertRaises(ValueError):

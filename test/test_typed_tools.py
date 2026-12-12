@@ -56,6 +56,9 @@ class TypedTransport(unittest.IsolatedAsyncioTestCase):
                     t.name: t.inputSchema for t in (await client.list_tools()).tools
                 }
                 self.assertEqual(set(schemas), set(MCP_TOOLS))
+                probe = schemas["assembly_probe"]
+                self.assertFalse(probe["additionalProperties"])
+                self.assertEqual(set(probe["required"]), {"part", "obstacle"})
                 section = schemas["section"]
                 self.assertFalse(section["additionalProperties"])
                 self.assertEqual(
@@ -126,6 +129,9 @@ class TypedTransport(unittest.IsolatedAsyncioTestCase):
                 )
                 before = audit(root)
                 for name, args in (
+                    ("assembly_probe", dict(part="key", obstacle="shell", normal=[1, 0])),
+                    ("assembly_probe", dict(part="key", obstacle="shell", gap_mm=0)),
+                    ("assembly_probe", dict(part="key", obstacle="shell", apply=True)),
                     ("section", dict(params, direction=[1, 0])),
                     ("section", dict(params, domain="other")),
                     ("section", dict(params, parts=[])),

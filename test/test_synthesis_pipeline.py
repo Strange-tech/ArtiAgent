@@ -162,7 +162,7 @@ class Pipeline(unittest.TestCase):
             )
             grant = dict(links=["body"], box_mm=[[0, 0, 0], [1, 1, 1]])
             with (
-                patch("optimization.region_expansion.grants", return_value=[grant]),
+                patch("verification.refinement.region_expansion.grants", return_value=[grant]),
                 patch(
                     "synthesis.analysis.analyze", return_value=dict(joints=[])
                 ) as analyze,

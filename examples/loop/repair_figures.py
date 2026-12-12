@@ -18,7 +18,7 @@ from examples.loop.figures import (
     MOVING,
     HARDWARE,
 )
-from optimization.priority import travel
+from verification.refinement.priority import travel
 from verification.solids import solid, load_volume
 
 

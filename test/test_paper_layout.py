@@ -2,7 +2,8 @@ import unittest, tempfile
 from pathlib import Path
 from unittest.mock import patch
 from generation import session
-from optimization import grid, refinement
+from verification import feedback
+from verification.refinement import grid, ranking
 from modeling.export import save
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,13 +18,50 @@ class Architecture(unittest.TestCase):
         for path in (
             "synthesis/geometry_query.py",
             "verification/finite_motion/search.py",
-            "optimization/counterexample.py",
-            "optimization/refinement.py",
+            "verification/range_witnesses.py",
+            "verification/feedback.py",
+            "verification/refinement/guidance.py",
+            "verification/refinement/counterexample.py",
+            "verification/refinement/ranking.py",
             "modeling/sandbox.py",
             "skills/modeling.md",
+            "skills/refinement.md",
             "main.py",
         ):
             self.assertIn(ROOT / path, paths)
+
+    def test_refinement_cannot_replace_independent_evidence(self):
+        import copy
+
+        report = dict(status="failure", checks=[dict(stage="geometry", status="fail")],
+                      independent_c2=dict(status="unknown"))
+        before = copy.deepcopy(report)
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            feedback, "current", side_effect=ValueError("missing solid")
+        ):
+            root = Path(folder)
+            fields = feedback.for_candidate(root, root, report, full=True, guided=True)
+            self.assertEqual(fields["refinement"]["tasks"][0]["action"], "restore_complete_geometry")
+            self.assertFalse(set(fields).intersection(report))
+            self.assertNotIn("draft_detours", fields)
+            with patch("verification.refinement.guidance.feedback") as advise:
+                bare = feedback.for_candidate(root, root, report, full=True, guided=False)
+                advise.assert_not_called()
+            self.assertNotIn("refinement", bare)
+            self.assertEqual(bare["source_replay"]["state"], "withheld")
+        self.assertEqual(report, before)
+
+    def test_study_snapshot_includes_the_merged_package(self):
+        from examples.loop.run import snapshot
+
+        with tempfile.TemporaryDirectory() as folder:
+            sdk = Path(folder) / "sdk"
+            snapshot(sdk)
+            self.assertFalse((sdk / "optimization").exists())
+            self.assertTrue((sdk / "verification/refinement/step_refinement.py").is_file())
+            with patch.object(session, "ROOT", sdk):
+                frozen = session.code()
+            self.assertEqual(frozen, session.code())
 
     def test_dispatch_keeps_snapshot_and_host_selection(self):
         with tempfile.TemporaryDirectory() as d:
@@ -33,7 +71,7 @@ class Architecture(unittest.TestCase):
             (r / "current").write_text("candidate-old")
             (r / "candidate-old").mkdir()
             with patch.object(session, "design_of", return_value=("part", {})):
-                with patch.object(refinement, "consider", return_value={}) as compare:
+                with patch.object(ranking, "consider", return_value={}) as compare:
                     session.dispatch(
                         r,
                         "fabrication",

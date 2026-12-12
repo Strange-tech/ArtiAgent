@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 import manifold3d as md
-from optimization.assembly_feedback import (
+from verification.refinement.assembly_feedback import (
     straight_order,
     split_screen,
     trim_section,

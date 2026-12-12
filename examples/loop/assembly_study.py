@@ -5,7 +5,7 @@ import json, sys
 import numpy as np
 from examples.loop.figures import read, save, plt, INK, SLATE, RED, TEAL
 from examples.loop.repair_figures import final, fill
-from optimization.assembly_feedback import diagnose, sections, trim_section
+from verification.refinement.assembly_feedback import diagnose, sections, trim_section
 from verification.solids import load_volume, solid
 
 

@@ -39,6 +39,7 @@ def check(op, data):
         "ray",
         "pair",
         "topology",
+        "booleans",
         "components",
         "render",
         "list",

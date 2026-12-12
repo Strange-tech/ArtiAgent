@@ -65,6 +65,9 @@ def order(
     meshes, plan, directions=None, budget=300, multi_stage=True, time_limit_s=180
 ):
     """Search backwards. Memoize remaining sets and respect screw prerequisites."""
+    from .manufacturing.route import groups
+    if groups(plan):
+        return dict(status="unknown", reason="Order search enumerates loose parts. Supply a build-unit sequence for replay.", assembly=None)
     solids = {k: solid(v) for k, v in meshes.items()}
     d = _OrderDistances(time_limit_s)
     steps = {s["part"]: s for s in plan.get("assembly", [])}
@@ -260,14 +263,14 @@ def coupled(meshes, plan, source, waypoints):
 
 
 def play(
-    meshes, plan, source, joint, tolerance_mm, probes=None, moving=None, landmarks=None
+    meshes, plan, source, joint, tolerance_mm=None, probes=None, moving=None, landmarks=None
 ):
     """Numerical lower bound for revolute play using axial/radial invariants."""
     j = next((x for x in source["joints"] if x["name"] == joint), None)
     if (
         not j
         or j["type"] not in ("continuous", "revolute")
-        or not 0 <= tolerance_mm < math.inf
+        or (tolerance_mm is not None and not 0 <= tolerance_mm < math.inf)
     ):
         raise ValueError("Expected revolute joint and finite nonnegative tolerance")
     z, p = unit(vec(j["axis"])), vec(j["origin_mm"])
@@ -365,7 +368,8 @@ def play(
     return dict(
         stage="play",
         joint=joint,
-        status="fail" if best > tolerance_mm else "unknown",
+        status=("measured" if witness is not None else "unknown") if tolerance_mm is None
+               else ("fail" if best > tolerance_mm else "unknown"),
         tolerance_mm=tolerance_mm,
         lower_bound_mm=best,
         upper_bound_mm=None,

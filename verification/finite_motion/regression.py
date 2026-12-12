@@ -21,7 +21,7 @@ def main():
             dict(
                 joint="tilt",
                 moving=["reflector", "globe"],
-                tolerance_mm=1.0,
+                tolerance_mm=None,
                 budget=32000,
             ),
             baseline=True,

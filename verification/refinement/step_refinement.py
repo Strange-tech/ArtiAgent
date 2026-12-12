@@ -85,7 +85,7 @@ def refine(design, output, prior_paths=(), translation_mm=.8, tilt_deg=.5, selec
             source=StepHinge(design)
             sections=probe_sections(source,None,before,stage/'witness.png','Original escape')
             save(stage/'witness.json',sections)
-            skill=Path(__file__).resolve().parents[1]/'skills/references/local_repair.md'
+            skill=Path(__file__).resolve().parents[2]/'skills/references/local_repair.md'
             shutil.copy2(skill,stage/'repair-skill.md')
             review=dict(options={})
             for name in ('reseat_bar','flat_face','bearing_land','shoulder'):

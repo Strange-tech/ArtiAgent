@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from optimization.step_review import fingerprint, publish, rank
+from verification.refinement.step_review import fingerprint, publish, rank
 
 
 class StepReviewTests(unittest.TestCase):

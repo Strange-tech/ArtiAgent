@@ -1,5 +1,7 @@
 # 用 Codex 运行 ArtiAgent
 
+已有虚拟关节模型可先用[从 URDF 跑一个物体](URDF_QUICKSTART.md)练习。文中区分本地测量、调用受限 Codex CLI 和独立复验。
+
 在项目根目录的 `artiagent` 环境操作。只想试一下整条工具链，可以先按[首页](../README.md)跑离线 smoke。以下两次 `generate` 会启动本机已登录的 Codex CLI，发送任务、相关输入和工具反馈并使用账户额度。其余示例都可本地执行。
 
 ## 先理解四条命令
@@ -46,7 +48,7 @@ SOURCE="$R/virtual/$(cat "$R/virtual/current")/asset/prepared"
 - `edit_region` 用装配坐标下的毫米盒限定可以改动的区域。可按 link 细分。
 - `fixed_plan` 固定壁厚、打印床和工艺，`gap_mm` 固定接口间隙范围。
 - `tests` 明确哪些运动、偏移和连接件要复测。没有定义的使用条件不能从结果中推断。
-- 可选 `compile_limit` 控制迭代预算。`growth` 可授权有界扩区，详细条件见 [region_expansion.py](../optimization/region_expansion.py)。
+- 可选 `compile_limit` 控制迭代预算。`growth` 可授权有界扩区，详细条件见 [region_expansion.py](../verification/refinement/region_expansion.py)。
 
 ```sh
 A=$(python main.py freeze "$R/physical" --source "$SOURCE" --contract "$R/contract.json" | python -c 'import json,sys; print(json.load(sys.stdin)["anchor"])')
@@ -69,7 +71,7 @@ python main.py call "$R/physical" "$A" joint_analysis '{"joint":"pivot"}'
 
 命令格式为 `python main.py synthesize WORK [--full | --joint NAME]`。前三条命令用当前代码离线重算，结果输出到终端。`WORK` 也可指向包含 `source.json`、`inputs/`、`constraints.json`、`edit_region.json` 的候选目录。此时仍分析源几何，采用该候选目录的编辑范围。单独的 `prepare` 输出尚缺宿主约束。历史实验复核请保留原始冻结报告。
 
-最后一条命令经过会话权限和审计。实体会话的 `manual()` 和 `generation(action="inputs", arguments={})` 均带 `synthesis` 摘要。独立 MCP 工具 `joint_analysis(joint="pivot")` 返回该关节完整证据。若 C3 已获准扩区，会话按当前授权重算，初始冻结报告保留。
+最后一条命令经过会话权限和审计。实体会话的 `manual()` 和 `generation(action="inputs", arguments={})` 均带 `synthesis` 摘要。独立 MCP 工具 `joint_analysis(joint="pivot")` 返回该关节完整证据。若 Agent 已获准扩区，会话按当前授权重算，初始冻结报告保留。
 
 [具名 MCP 工具](typed_tools.py)将参数名、向量长度和可选值直接暴露给 Codex。按用途选择工具。
 
@@ -94,11 +96,13 @@ Agent 根据 C1 证据选择机构，在 `plan.design` 中解释采用或放弃�
 
 完整记录见候选 `report.json` 的 `source_replay`。工具摘要按关节列出仍可通过的偏离路径 `surviving`、越界路径 `overtravel`、受阻路径 `blocked` 和未判定路径 `unknown`。即使扩区，回放仍沿用初始冻结路径，方便逐轮比较。
 
-如有偏离路径仍然通畅，到 `joint_analysis` 中按编号找到位移、转角与关联约束，结合候选截面定位缺口，再决定是否调用 C3 或修改设计。修改后重新编译，比较前后路径，并复查规定运动、装配、防脱和保形。只有任务要求实体止挡时才把越界当作修复目标。回放不会自动执行 C3。
+如有偏离路径仍然通畅，到 `joint_analysis` 中按编号找到位移、转角与关联约束，结合候选截面定位缺口，再决定是否调用修订工具或直接改稿。修改后重新编译，比较前后路径，并复查规定运动、装配、防脱和保形。只有任务要求实体止挡时才把越界当作修复目标。回放不会自动修改模型。
 
 ## 按关节功能验收
 
-在上面的实体会话中，若研究问题是关节能否完成规定动作，可将生成命令换为以下形式。
+实体会话默认采用 `--acceptance joint-function`。Agent 优先保证零件完整、装配可行、目标行程和受保护的外形，再判断在明确的工况假设下仿真是否支持预期功能。两项目标都有证据，且本轮 Agent 对当前复验结果给出 `pass`，即可停止。实物首动、实际拧紧力和耐久性另列，缺少这些实测不需要返工。
+
+`verify` 和 `review` 返回的 `function_targets` 列出阻碍两项目标的检查。全程驱动和保角工况按关节核对。排板、切片和装配仍需有可复核的路线。局部壁厚采样作为制造风险单列，明确的任务限制仍需满足。全量制造报告保持原判，功能通过不表示可以直接打印。需要以严格自动检查作为退出条件时，显式指定 `--acceptance fabrication`。
 
 ```sh
 python main.py generate "$R/physical" "$A" --acceptance joint-function '保住规定行程和装配，针对可回放的越界路径做局部修复，再独立复验。'
@@ -120,10 +124,10 @@ python main.py call "$R/physical" "$A" manual '{"reference":"joint_taxonomy"}'
 
 ## 代码分工
 
-[launch.py](launch.py) 配置独立工作目录、只读客户端和 MCP。[server.py](server.py) 提供 MCP 接口、返回文字与图像。[session.py](session.py) 检查权限、快照、预算和审计记录，分发 C1、C2、C3 操作。[cli.py](cli.py) 只处理命令行。直接运行开发命令可以调试算法，论文实验应另存受限客户端记录。
+[launch.py](launch.py) 配置独立工作目录、只读客户端和 MCP。[server.py](server.py) 提供 MCP 接口、返回文字与图像。[session.py](session.py) 检查权限、快照、预算和审计记录，分发 C1 合成和 C2 验证与修订操作。[cli.py](cli.py) 只处理命令行。直接运行开发命令可以调试算法，论文实验应另存受限客户端记录。
 
 ## 行程优先的对照实验
 
-宿主在冻结前可设置 `guidance`。默认 `guided` 返回 C1 设计建议、C2 原始证据和 C3 局部修复工具。`c2_only` 只给基础几何查询、建模接口、C2 检查和相同的外观测量，允许 Agent 自行修订。该对照和旧版只看导出结果的 Native 不同。两组都必须按相同的输入、行程、编辑权限和预算独立重建。
+宿主在冻结前可设置 `guidance`。默认 `guided` 返回 C1 设计建议、C2 独立验证证据和局部修订工具。`c2_only` 只给基础几何查询、建模接口、C2 检查和相同的外观测量，允许 Agent 自行修订。为便于复现，保留实验标识 `c2_only` 和 `manual().optimization` 字段。后者在完整组提供 [C2 修订指南](../skills/refinement.md)。两组都必须按相同的输入、行程、编辑权限和预算独立重建。
 
 具体命令和结果口径见 [实验说明](../examples/loop/README.md)。

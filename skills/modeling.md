@@ -17,3 +17,7 @@ Inspect the returned geometry and motion checks. Use query on the prepared sourc
 ## Physical parts
 
 Read inputs first. The host provides `asset("body_0_0")` etc as fresh mesh objects already in world coordinates. Use the names in inputs.assets. Preserve every required visual. Combine source stock and local edits in `design.py`. Each printed part has its own build selector. Keep the print rotation separate from the assembled pose. Use only the plan fields and tests described in the fabrication guide.
+
+Apply each critical Boolean with `bpy.ops.object.modifier_apply` so C1 can record its inputs and output. Read `c1_booleans[part].focus` after compilation. Follow the caller lines to the first damaging operation. For a union that loses the main body, inspect operand order, coplanar faces and actual overlap before adding later features. A draft stops that part if a union collapses source stock to an empty mesh or a coordinate plane. Review other observations in context. Later cleanup can resolve transient topology issues.
+
+For per-step measurements call `generation(action="query", arguments={"domain":"build","op":"booleans","parts":["body"],"offset":0})`. Each page holds up to eight records. Check `current` before editing. Retention estimates overlap with each frozen asset in assembled coordinates. `@operand` refers only to the initial operand. A null fraction means that the estimate is unavailable. Pending modifiers receive one combined observation. Direct mesh edits have no individual Boolean trace.

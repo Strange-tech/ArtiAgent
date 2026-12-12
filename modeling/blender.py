@@ -55,13 +55,13 @@ def _scene(root, names):
     return (root / "blender-version.txt").read_text().strip()
 
 
-def render_part(work, out, part):
+def render_part(work, out, part, *, draft=True):
     """Run the frozen design once for this part with source meshes in assembled mm."""
     from verification.solids import load_volume
 
     assets = {p.stem: p for p in (work / "inputs").glob("*.stl")}
     target = out / (part + ".stl")
-    sandbox.run_part((work / "design.py").read_text(), part, assets, target)
+    sandbox.run_part((work / "design.py").read_text(), part, assets, target, draft=draft)
     return load_volume(target)
 
 

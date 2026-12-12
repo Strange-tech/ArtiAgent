@@ -11,6 +11,11 @@ resource.setrlimit(resource.RLIMIT_CPU, (150, 155))
 root = Path.cwd()
 sys.dont_write_bytecode = True
 bpy.ops.wm.read_factory_settings(use_empty=True)
+sys.path.insert(0, str(root))
+from _boolean_probe import Probe
+
+probe = Probe(draft=(root / "draft").exists())
+probe.install()
 
 
 def asset(name):
@@ -22,6 +27,7 @@ def asset(name):
     result = bpy.ops.wm.stl_import(filepath=str(path), forward_axis="Y", up_axis="Z")
     if "FINISHED" not in result:
         raise ValueError("Could not import " + name)
+    probe.asset(bpy.context.object, name)
     print("AA_ASSET", name)
     return bpy.context.object
 
@@ -39,6 +45,7 @@ bpy.context.view_layer.objects.active = obj
 bpy.context.view_layer.update()
 if list(bpy.context.selected_objects) != [obj]:
     raise ValueError("Cannot isolate returned object")
+probe.pending(obj)
 result = bpy.ops.wm.stl_export(
     filepath=str(root / "result.stl"),
     export_selected_objects=True,

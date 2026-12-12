@@ -130,6 +130,22 @@ def query(work, args, *, notify=None, solids=None):
         )
     else:
         raise ValueError("domain must be source or build")
+    if op == "booleans":
+        # A stopped draft can have a C1 trace even when it has no final STL.
+        if domain != "build":
+            raise ValueError("Boolean traces require domain=build")
+        parts = args.get("parts")
+        if not isinstance(parts, list) or len(parts) != 1 or not isinstance(parts[0], str):
+            raise ValueError("Specify a single compiled part")
+        part = parts[0]
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", part) or part not in report.get("c1_booleans", {}):
+            raise ValueError("No Boolean trace for this part")
+        path = directory / (part + ".booleans.json")
+        if path.is_symlink():
+            raise ValueError("Invalid Boolean trace")
+        events = json.loads(path.read_text())
+        return dict(meta, op=op, part=part, offset=offset, total=len(events),
+                    result=events[offset:offset + 8])
     if op == "help":
         return dict(
             meta,
@@ -139,6 +155,8 @@ def query(work, args, *, notify=None, solids=None):
                 pair="parts [a,b]",
                 components="parts [a]",
                 topology="parts [a]",
+                **({"booleans": "parts [a], optional offset. Includes stopped drafts."}
+                   if domain == "build" else {}),
                 section="parts [a], origin_mm and direction, optional box_mm",
                 ray="parts [a], origin_mm and end_mm",
                 render_assembly="optional parts",

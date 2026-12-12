@@ -16,7 +16,7 @@ from verification.finite_motion.search import group
 from verification.preflight import link_boxes
 from verification.solids import solid, unit, overlap
 from .constraint_analysis import apply_box
-from .priority import passed, travel
+from ..range_witnesses import passed, travel
 
 ZERO = np.zeros(3)
 

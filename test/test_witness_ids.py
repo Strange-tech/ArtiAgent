@@ -56,6 +56,11 @@ class WitnessIDs(unittest.TestCase):
             findings=list(independent_findings(report))
             self.assertEqual([f["scope"] for f in findings],["fixed_group","free_hardware"])
             self.assertEqual(findings[-1]["connector"],"pin")
+            (directory/run["path"]).write_text(json.dumps(dict(scopes=samples,
+                                               contract=dict(tolerance_mm=None))))
+            measurements=list(independent_findings(report))
+            self.assertEqual([f["error"]["lower_mm"] for f in measurements], [0.99,1.01,1.2])
+            self.assertTrue(all(f["measurement_only"] for f in measurements))
             samples[0]["witness"]["error"]["lower_mm"]=0.0
             hits={"lower":{"file":run["path"],"connector":None,"vertex":1,"travel":-0.9}}
             report["independent_c2"]["joints"][0]["motion_range"]={"tree_overtravel":hits}

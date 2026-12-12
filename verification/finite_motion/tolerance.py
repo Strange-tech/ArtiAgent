@@ -3,7 +3,7 @@ import math
 import numpy as np
 
 
-def sensitivity(contract, lower, upper, levels=(1., 1.5, 2., 2.5, 3.), angle_deg=.25):
+def sensitivity(contract, lower, upper, levels=(), angle_deg=.25):
     if not math.isfinite(angle_deg) or not 0 < angle_deg < 180:
         raise ValueError("Need an angular scale in (0,180)")
     # Use distance to the frozen pivot: a tilt about a transverse axis can

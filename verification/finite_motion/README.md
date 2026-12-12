@@ -4,7 +4,7 @@
 
 ```sh
 conda activate artiagent
-python main.py benchmark assets/Articraft-10K --work outputs/my-motion-run --tolerance-mm 1 --budget 16000 --seed 0
+python main.py benchmark assets/Articraft-10K --work outputs/my-motion-run --budget 16000 --seed 0
 ```
 
 同一目录重跑会校验原压缩包和已导入的几何指纹，复用几何并更新报告。每个样本的 prepared 目录可以直接交给后续 fabrication 的 freeze --source。先处理初始穿模和无效实体，再进行正式比较。原压缩包保持不变。
@@ -18,7 +18,7 @@ python main.py benchmark assets/Articraft-10K --work outputs/my-motion-run --tol
 
 给定同一组静止材料点 P，求一个共同理想角，使最差点的位移最小。每个点在给定误差下对应圆周上的允许角区间。将它们与允许范围 J 求交，再二分误差。返回数值上下端、共同角度和最差点。区间没有采用向外舍入。单姿态上端不能当作整个可达集的上界。
 
-I 为必须覆盖的角度，默认读 URDF。J 默认为整圈，只有明确要求硬限位才收窄。角度用弧度，跨周期用递增的展开区间。相差整圈的姿态等价。tracking_mm 保留给覆盖验证，当前搜索只判定 tolerance_mm。nominal_samples 仅提供规定姿态的穿模证据，允许补偿位移时的覆盖仍未知。
+I 为必须覆盖的角度，默认读 URDF。J 默认为整圈，只有明确要求硬限位才收窄。角度用弧度，跨周期用递增的展开区间。相差整圈的姿态等价。tracking_mm 保留给覆盖验证。benchmark 默认只记录可达偏离量。只有任务提供 tolerance_mm 才判断是否超出该值。nominal_samples 仅提供规定姿态的穿模证据，允许补偿位移时的覆盖仍未知。
 
 ```sh
 python main.py pose-error '{"landmarks_mm":[[0,0,0],[1,0,0],[0,1,0]],"origin_mm":[0,0,0],"axis":[0,0,1],"pose":[[1,0,0,0],[0,1,0,0],[0,0,1,2],[0,0,0,1]]}'
@@ -27,7 +27,7 @@ python main.py pose-error '{"landmarks_mm":[[0,0,0],[1,0,0],[0,1,0]],"origin_mm"
 正式实验在宿主合同 tests 中加入如下条目。未指定材料点时，freeze 从原始子件编辑区之外取最多 26 个方向的极值点并存入冻结合同。若候选之间零件名称稳定，显式指定 moving，尤其要说明螺丝是否跟随。自选材料点应随设计保持不变。当前不自动证明这些点仍有材料支撑，需配合局部保持检查。受限生成可用 history 和 select 回到旧候选，按预先声明的准则选择并独立 verify。原有冻结会话应使用其原版 SDK。
 
 ```json
-{"op":"search","args":{"joint":"tilt","moving":["head"],"tolerance_mm":1,"required_rad":[-0.45,0.45],"allowed_rad":[-0.45,0.45],"seed":0,"budget":16000}}
+{"op":"search","args":{"joint":"tilt","moving":["head"],"required_rad":[-0.45,0.45],"allowed_rad":[-0.45,0.45],"seed":0,"budget":16000}}
 ```
 
 ## Phase 2 的路径
@@ -37,7 +37,7 @@ python main.py pose-error '{"landmarks_mm":[[0,0,0],[1,0,0],[0,1,0]],"origin_mm"
 每段用世界坐标旋转向量 rotvec_rad 绕当前枢轴转动，枢轴同步平移 shift_mm。一般网格先排除初始实体重叠，再用中点间隙和最大点速率递归覆盖整段。无法排除接触时放弃该段。对于纯平移，轴对齐盒并集或保守包围盒若能沿全程分离，允许贴面滑动。此分支用有理数比较输入浮点坐标，回放时独立求各坐标轴内部重叠的时间区间。其他段调用原有逐对路径检查器复核。此处只研究刚体几何。
 
 - first_failure 是搜索最先发现的越界端点及其成本。witness 是已发现下界最大的端点，附带路径、分段证据、关键点及首次越界时间区间。时间单位是段序号加段内比例。两者可能不同。
-- fail 表示存在超限路径。unknown 表示未能作出结论。没有全局上界，因此搜索不会给出 pass。脱开后的大位移包括自由移动，不能解释为接合状态下的松旷量。
+- measured 表示记录了可达偏离量。只有任务明确指定 tolerance_mm 时，才报告是否存在超限路径。unknown 表示证据不足。单独的搜索不能给出全局上界。脱开后的大位移包括自由移动，不能解释为接合状态下的松旷量。
 - 对刚编译的工作区使用 python main.py search WORK JSON 和 python main.py replay WORK JSON。回放需要 joint、moving、landmarks_mm、tolerance_mm、allowed_rad 和 path。独立诊断省略材料点时，search 从候选网格取点，只适合单次检查。
 - 对历史构建使用 python main.py benchmark-build BUILD JSON --output FILE，可加 --baseline 跑旧 54 路探测。贴面起始时跳过耗时且依赖正间隙的旧基线。旧指标与共同角度指标不同，两者的下界差异不能单独归因于搜索策略。
 

@@ -28,11 +28,20 @@ def fingerprint(files):
             if Path(v).is_file() else None for k, v in files.items()}
 
 
-def freeze(seed, *, tolerance_mm=1., seeds=(0, 1, 2), budget=8000, attempts=180,
+def _play_limit(value):
+    if value is None:
+        return None
+    if isinstance(value, bool) or not 0 < float(value) < math.inf:
+        raise ValueError("Joint deviation limit must be finite and positive")
+    return float(value)
+
+
+def freeze(seed, *, tolerance_mm=None, seeds=(0, 1, 2), budget=8000, attempts=180,
            hard_stops=False, overrides=None):
     seed = Path(seed)
-    if not 0 < tolerance_mm < math.inf or not seeds or len(set(seeds)) != len(seeds):
-        raise ValueError("Use a positive tolerance and distinct seeds")
+    tolerance_mm = _play_limit(tolerance_mm)
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise ValueError("Use distinct seeds")
     if any(type(i) != int or i < 0 for i in seeds) or min(budget, attempts) < 1:
         raise ValueError("Invalid search budget or seed")
     src = data(seed/'source.json')
@@ -66,12 +75,12 @@ def freeze(seed, *, tolerance_mm=1., seeds=(0, 1, 2), budget=8000, attempts=180,
         slider = kind == 'prismatic'
         required = list(interval(j['limits']))
         allowed = required if hard_stops else (None if slider else list(FULL))
-        tol = float(extras.get('tolerance_mm', tolerance_mm))
-        if not 0 < tol < math.inf:
-            raise ValueError('Invalid joint tolerance')
+        tol = _play_limit(extras.get('tolerance_mm', tolerance_mm))
         targets.append(dict(joint=name, type=kind, child=child, parent=j['parent'],
                             origin_mm=j['origin_mm'], axis=unit(j['axis']).tolist(),
                             required=required, range=ranges[name], allowed=allowed, tolerance_mm=tol,
+                            play_policy='measure_only' if tol is None else 'explicit_limit',
+                            search_scale_mm=1.0 if tol is None else tol,
                             parameter_unit='mm' if slider else 'rad', landmarks_mm=pts,
                             span_mm=float(np.linalg.norm(np.ptp(pts, axis=0)))))
     if set(overrides or {}) - {c['joint'] for c in targets}:

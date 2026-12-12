@@ -65,7 +65,7 @@ def publish(folder, choice, rationale, actor):
 
 def serve(folder):
     import sys
-    root=Path(__file__).resolve().parents[1]
+    root=Path(__file__).resolve().parents[2]
     vendor=root/'.local-bin/mcp'
     if vendor.is_dir():sys.path.insert(0,str(vendor))
     from mcp.server.fastmcp import FastMCP, Image

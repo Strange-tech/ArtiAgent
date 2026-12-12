@@ -86,7 +86,7 @@ def policy(root, binary):
 """
 
 
-def isolated(root, timeout=180):
+def isolated(root, timeout=180, *, events=None):
     if sys.platform != "darwin" or not Path("/usr/bin/sandbox-exec").is_file():
         raise RuntimeError(
             "No supported native sandbox. Refusing unconfined execution."
@@ -132,6 +132,11 @@ def isolated(root, timeout=180):
             close_fds=True,
             timeout=timeout,
         )
+        if events is not None:
+            from synthesis.boolean_trace import collect
+
+            events.extend(collect(log))
+        log.seek(0, 2)
         log.seek(max(0, log.tell() - 3500))
         tail = log.read().decode("utf8", "replace")
     if proc.returncode:
@@ -164,7 +169,7 @@ def triangles(path):
     return bytes(80) + struct.pack("<I", n) + a.tobytes()
 
 
-def run_part(code, name, assets, target):
+def run_part(code, name, assets, target, *, draft=False):
     """Compile the candidate only inside Seatbelt. Admit sanitized triangles."""
     if not isinstance(name, str) or not IDENT.fullmatch(name):
         raise ValueError("Invalid part name")
@@ -178,8 +183,24 @@ def run_part(code, name, assets, target):
                 raise ValueError("Invalid asset name")
             shutil.copyfile(path, inputs / (key + ".stl"))
         shutil.copyfile(HERE / "_worker.py", root / "worker.py")
+        shutil.copyfile(
+            HERE.parent / "synthesis/_boolean_probe.py", root / "_boolean_probe.py"
+        )
         (root / "candidate.py").write_text(code)
         (root / "part.txt").write_text(name)
-        log = isolated(root)
+        if draft:
+            (root / "draft").touch()
+        events = []
+        try:
+            log = isolated(root, events=events)
+        except RuntimeError as exc:
+            if events and events[-1].get("stopped"):
+                raise ValueError("C1 stopped at a source UNION which left empty or planar geometry") from exc
+            raise
+        finally:
+            if events:
+                target.with_suffix(".booleans.json").write_text(
+                    json.dumps(events, allow_nan=False, indent=2) + "\n"
+                )
         target.with_suffix(".native.log").write_text(log)
         target.write_bytes(triangles(root / "result.stl"))

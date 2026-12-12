@@ -10,7 +10,7 @@ from pathlib import Path
 def physical_evidence():
     return dict(
         status="unknown",
-        reason="No dynamics trial in this build. Run simulate separately with explicit collision proxies and loads.",
+        reason="No free-body trial. Use full verify or c2-evaluate --dynamics on a complete assembly.",
     )
 
 
@@ -32,3 +32,39 @@ def trial(spec):
             + proc.stderr[-900:]
         )
     return json.loads(proc.stdout)
+
+
+def full_evidence(meshes, plan, source, out, previous):
+    """Summary for the full C2 report. Traces remain in the build, not the prompt."""
+    mode = os.getenv("ARTIAGENT_FREE_DYNAMICS", "1")
+    if mode == "0" or not any(j["type"] != "fixed" for j in source["joints"]):
+        return previous
+    from .free import screen
+
+    try:
+        if mode not in ("1", "fine"):
+            raise ValueError("ARTIAGENT_FREE_DYNAMICS must be 1, fine or 0")
+        cycles = int(os.getenv("ARTIAGENT_DYNAMICS_CYCLES", "3"))
+        if cycles < 1:
+            raise ValueError("ARTIAGENT_DYNAMICS_CYCLES must be positive")
+        result = screen(
+            meshes, plan, source, out / "dynamics", fine=mode == "fine",
+            cycles=cycles, bidirectional=True,
+        )
+        result["trials"] = [
+            {k: v for k, v in t.items() if k != "trace"} for t in result["trials"]
+        ]
+        result["evidence"] = "dynamics/trials.json"
+    except (
+        OSError,
+        ImportError,
+        ValueError,
+        KeyError,
+        TypeError,
+        RuntimeError,
+        IndexError,
+    ) as exc:
+        result = dict(status="unknown", reason=str(exc))
+    if "screens" in previous:
+        result["screens"] = previous["screens"]
+    return result

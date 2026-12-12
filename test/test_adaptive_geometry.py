@@ -9,7 +9,7 @@ from scipy.spatial.transform import Rotation
 from verification.finite_motion.bounds import bound
 from verification.finite_motion.locality import corners, displacement, locality
 from verification.finite_motion.paths import edge, transform
-from optimization import region_expansion as regions
+from verification.refinement import region_expansion as regions
 
 O = [0.0, 0.0, 0.0]
 Z = [0.0, 0.0, 1.0]
@@ -196,7 +196,7 @@ class TestSleeve(unittest.TestCase):
 
 class TestIntegration(unittest.TestCase):
     def test_repair_uses_active_windows_only_for_their_owners(self):
-        from optimization.counterexample import repair
+        from verification.refinement.counterexample import repair
 
         # Both parts obstruct the same pose outside the initial box. An audited
         # extension on a fused child should permit a cut in its parent only.
@@ -224,7 +224,7 @@ class TestIntegration(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as td,
             patch(
-                "optimization.counterexample.current", return_value=(meshes, plan, src)
+                "verification.refinement.counterexample.current", return_value=(meshes, plan, src)
             ),
         ):
             w = Path(td)

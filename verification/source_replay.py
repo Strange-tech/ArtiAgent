@@ -50,7 +50,7 @@ def replay(meshes, owners, analysis):
         state="diagnostic",
         joints=[],
         verified=False,
-        scope="Rigid declared ownership at rest. A surviving off-target path is a C3 repair lead at probe scale. Overtravel matters only if stops are required. Blocked excludes this path only. Landmark bounds measure distance to the full ideal orbit of the same vertex, ignoring limits. Check new escapes, connector motion and travel independently.",
+        scope="Rigid declared ownership at rest. A surviving off-target path is a possible lead for refinement at probe scale. Overtravel matters only if stops are required. Blocked excludes this path only. Landmark bounds measure distance to the full ideal orbit of the same vertex, ignoring limits. Check new escapes, connector motion and travel independently.",
     )
     for j in analysis["joints"]:
         m = j.get("motion", {})

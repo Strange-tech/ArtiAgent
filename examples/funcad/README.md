@@ -1,6 +1,6 @@
 # STEP 工具箱的限位修复
 
-这个本地开发实验直接读取 FunCADBench BM01 的原始 STEP 文件、scene.json 和 template_adjustment.json。输入场景需要以 mm 表示，具有一个沿世界 +X 打开的转轴，其余连接为固定连接。C2 根据源场景划分刚体，仅放开转动副的理想约束。C3 按接触几何产生候选。默认用确定性规则选型，也可以将复验后的候选交给 Agent 看图选择。依赖见本机 artiagent 环境中的 CadQuery、OpenCascade、NumPy、SciPy。
+这个本地开发实验直接读取 FunCADBench BM01 的原始 STEP 文件、scene.json 和 template_adjustment.json。输入场景需要以 mm 表示，具有一个沿世界 +X 打开的转轴，其余连接为固定连接。C2 根据源场景划分刚体，仅放开转动副的理想约束。修订工具按接触几何产生候选。默认用确定性规则选型，也可以将复验后的候选交给 Agent 看图选择。依赖见本机 artiagent 环境中的 CadQuery、OpenCascade、NumPy、SciPy。
 
 在仓库根目录运行，令输出目录指向一个新位置。
 

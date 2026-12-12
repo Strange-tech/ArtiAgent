@@ -39,7 +39,8 @@ def controls(j, pts, tol):
     p, z = np.asarray(j["origin_mm"]), np.asarray(j["axis"])
     angle = float(np.mean(j["limits"]) + 0.2 * np.ptp(j["limits"]))
     normal = transform(np.eye(4), p, edge(z * angle, np.zeros(3)))
-    drift = transform(normal, p, edge(np.zeros(3), z * 1.5 * tol))
+    axial_mm = 1.5 if tol is None else 1.5 * tol
+    drift = transform(normal, p, edge(np.zeros(3), z * axial_mm))
 
     def error(t, allowed):
         return pose_error(pts, p, z, t, allowed)
@@ -47,7 +48,7 @@ def controls(j, pts, tol):
     tests = dict(normal=error(normal, j["limits"]), axial=error(drift, j["limits"]))
     ok = (
         tests["normal"]["upper_mm"] < 2e-6
-        and abs(tests["axial"]["upper_mm"] - 1.5 * tol) < 2e-6
+        and abs(tests["axial"]["upper_mm"] - axial_mm) < 2e-6
     )
     if np.ptp(j["limits"]) < 2 * np.pi - 0.1:
         beyond = transform(np.eye(4), p, edge(z * (j["limits"][1] + 0.05), np.zeros(3)))
@@ -137,7 +138,7 @@ def summary_row(name, j, scope, control, r):
     )
 
 
-def batch(dataset, work, tolerance_mm=1.0, budget=16000, seed=0, baseline=False):
+def batch(dataset, work, tolerance_mm=None, budget=16000, seed=0, baseline=False):
     archives = sorted(dataset.resolve().glob("*.tar.gz"))
     if not archives:
         raise ValueError("No local .tar.gz assets")

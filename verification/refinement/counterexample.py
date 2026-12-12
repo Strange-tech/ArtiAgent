@@ -3,7 +3,7 @@
 import json
 from collections import Counter
 
-from optimization.constraint_analysis import apply_box, patches, relief, variants
+from .constraint_analysis import apply_box, patches, relief, variants
 from modeling.export import save
 from verification.analysis import current, read
 from verification.finite_motion.coverage import coverage
@@ -300,8 +300,11 @@ def alternatives(meshes, plan, report):
     import numpy as np
 
     from verification.connector_retention import withdraw
+    from verification.manufacturing.route import groups
     from verification.solids import SurfaceDistances, solid
 
+    if groups(plan):
+        raise ValueError("Replan loose parts only. Preserve and replay complete print_with units.")
     failed = {
         r.get("part")
         for r in report["checks"]
@@ -313,7 +316,7 @@ def alternatives(meshes, plan, report):
     distances = SurfaceDistances()
     for step in result["assembly"]:
         n = step["part"]
-        if installed and n in failed and "thread" not in step:
+        if installed and n in failed and "thread" not in step and "route" not in step:
             for axis in np.vstack([np.eye(3), -np.eye(3)]):
                 if withdraw(n, -axis, installed, bodies, distances)["state"] == "clear":
                     step["insert"] = axis.tolist()
@@ -337,7 +340,7 @@ def repair(
     knobs=None,
     seed=71,
     propose_only=False,
-    replan=True,
+    replan=False,
 ):
     if not isinstance(design, str) or not (w / "design.py").exists():
         raise ValueError("Automatic edits require a native Blender design")
@@ -372,6 +375,8 @@ def repair(
     if remaining <= 0:
         raise ValueError("compile budget exhausted")
     limit = min(remaining, limit)
+    if type(replan) is not bool:
+        raise ValueError("replan must be a boolean")
     if replan:
         plan = alternatives(meshes, plan, report)
     choices = (

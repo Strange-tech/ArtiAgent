@@ -17,7 +17,7 @@ For snaps, keep rigid path failures visible. State the required deformation and 
 
 ## Encode the order in the current tool
 
-Each `plan.assembly` item names one printed part. The first item establishes the starting piece. Later `insert` vectors point **inward** in assembled world coordinates. They are independent of bed rotations. Use `order` for supported candidate sequences and submit the selected order for rechecking. A bounded search can miss feasible sequences.
+Each `plan.assembly` item installs one build unit, either a loose print or a group declared with `print_with`. The first item establishes the starting piece. Later `insert` vectors point **inward** in assembled world coordinates. They are independent of bed rotations. Use `order` for loose prints and submit the selected order for rechecking. Replay co-printed units intact. A bounded search can miss feasible sequences.
 
 Example for a laterally seated hub followed by a pin from the negative X side, with an end closure entering from above. Adapt all names and directions to actual geometry.
 
@@ -40,4 +40,45 @@ For screws use `thread` as in the fabrication guide. Install the receiver first.
 
 ## Repair the obstructed step
 
-Identify the first known obstruction and its neighbours. Try swapping order, reversing approach, moving a detachable stop later or changing the accessible side. If geometry must change, compare a recessed closure with a split seat before requesting more space. Recheck all installation paths, retention and operating travel. For compliant or captive alternatives, consult `manual(reference="fdm_design_priors")` and report the unsupported steps.
+Identify the obstructed part and the earlier print in its way. Compare the
+likely cause and tradeoffs. A cover installed too early may only need another
+order. A captive shoulder may call for a rear opening, a removable bezel,
+a different connector or an allowed co-print. Preserve the intended guide,
+stop and retention features. For compliant or captive alternatives, consult
+`manual(reference="fdm_design_priors")` and report unsupported steps.
+
+### Example • internal push button
+
+On a current compiled build, inspect a section through the button and the
+housing. Use actual print names and measured world coordinates. These example
+values describe one trial plane, with no implied process clearance.
+
+```python
+assembly_probe(part="key", obstacle="case", close_insert=[0, 0, -1])
+assembly_probe(part="key", obstacle="case", point_mm=[0, 0, 0],
+               normal=[0, 0, 1], gap_mm=0.2)
+```
+
+- Compare `intact` with `without_obstacle`. The latter holds all other earlier
+  prints in place. If another rail still blocks access, investigate that rail.
+  The probe uses the explicit route or a straight approach. Optional `insert`
+  tests a different straight approach. It runs no automatic detour search.
+- Without a plane, `closure` moves the entire blocker back in after seating
+  the key. Specify `close_insert` if the blocker was the original base.
+- With a plane, the normal points toward the proposed cover. A centred trial
+  gap separates the two sides. `with_base` retests the key. `closure` returns
+  the cover along the negative normal or a supplied inward `close_insert`.
+  It is conditional on seating the key. Inspect both component counts and
+  `seam.outside_edit_region_mm3`. Check any out-of-scope material against
+  the host policy. The proposed seam grants no edit permission.
+- Only select individual loose, non-threaded prints. The probe omits tools,
+  deformation, fasteners and steps outside the tested pair. Use the complete
+  C2 replay to evaluate actual build units and threads.
+
+If choosing a split, derive both prints from the original housing. A possible
+mapping is `{"base":"housing","cover":"housing","key":"button"}`. Keep the
+button's original axis and stroke. Hide the seam on an existing edge where
+possible. Include real locating and fastening features, their access and all
+assembly steps. One shared owner supplies nominal motion only. Verify the
+closure stays attached and the button still moves after fastening. Report any
+missing evidence, including ambiguities in the hardware inventory.

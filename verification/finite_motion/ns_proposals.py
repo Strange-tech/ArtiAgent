@@ -63,9 +63,11 @@ class Policy:
         self.z=z=direction(np.asarray(c["axis"]))
         x=direction(np.cross(z,np.eye(3)[np.argmin(abs(z))]))
         self.axes=(x,np.cross(z,x),z)
-        self.tol=c["tolerance_mm"]
+        # This length controls proposals and binning only. Older frozen inputs
+        # used their tolerance as a step size and retain that sampling schedule.
+        self.scale_mm=c.get("search_scale_mm", c.get("tolerance_mm") or 1.0)
         self.lever=max(1.,float(np.linalg.norm(np.asarray(c["landmarks_mm"])-self.p,axis=1).max()))
-        self.angle=min(.2,1.4*self.tol/self.lever)
+        self.angle=min(.2,1.4*self.scale_mm/self.lever)
         self.slider=c["type"]=="prismatic"
         self.connector=connector
         self.visits=Counter()
@@ -76,13 +78,13 @@ class Policy:
     def bin(self,node):
         """Coarse projection of operating position, drift, and hardware displacement."""
         q=node["q"]
-        cell=round(q/max(1e-6,self.tol if self.slider else .18))
+        cell=round(q/max(1e-6,self.scale_mm if self.slider else .18))
         extra=0
         if self.connector:
             T=node["state"]["connector"]
             v=T[:3,:3]@self.p+T[:3,3]-self.p
-            extra=int(np.clip(np.round(v@self.z/self.tol),-5,5))
-        return cell,min(6,int(3*node["score"]/self.tol)),extra
+            extra=int(np.clip(np.round(v@self.z/self.scale_mm),-5,5))
+        return cell,min(6,int(3*node["score"]/self.scale_mm)),extra
 
     def choose(self,nodes,roots,i):
         rng=self.rng
@@ -109,7 +111,7 @@ class Policy:
         node["tries"]+=1
         self.tried[node["anchor"]]+=1
         basis=self.axes
-        t=self.tol
+        t=self.scale_mm
         mag=float(rng.choice([.18,.4,.8,1.,1.45]))
         if self.pending is not None:
             _,step=self.pending

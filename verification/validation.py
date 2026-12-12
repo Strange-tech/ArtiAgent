@@ -8,15 +8,22 @@ from modeling.export import save
 
 def blockers(report):
     multi = len(report.get("renders", [])) > 1
+    # A single static test solid with missing process settings is incomplete.
+    # An unresolved route still blocks every mechanism and multipart assembly.
+    static_solid = not multi and any(
+        row["stage"] == "motion" and row.get("reason") == "No movable source joint"
+        for row in report["checks"]
+    )
     issues = []
     for c in report["checks"]:
-        if c.get("diagnostic_only"):
+        if c.get("diagnostic_only") is True:
             continue
         stage = c["stage"]
         if c["status"] == "fail" or (
             c["status"] == "unknown"
             and (
                 stage in ("geometry", "axial_escape", "thread_pull", "fixed_joint", "motion_range")
+                or (stage == "fabrication_route" and not static_solid)
                 or (stage == "motion" and c.get("reason") != "No movable source joint")
                 or (multi and stage in ("assembly", "interface"))
             )
@@ -56,6 +63,9 @@ def evaluate(work, *, full=False, visual=True):
                 report["status"] = "failure"
             elif report["status"] == "success" and row["status"] == "unknown":
                 report["status"] = "incomplete"
+        from .external import categories
+
+        report["categories"] = categories(report)
         save(Path(report["directory"]) / "report.json", report)
         save(work / "report.json", report)
     if snapshot != revision(work):

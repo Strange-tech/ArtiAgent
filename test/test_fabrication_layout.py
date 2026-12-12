@@ -178,7 +178,8 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(cmd[cmd.index("--arrange") + 1], "0")
             self.assertTrue(cmd[-1].endswith("plate-01.3mf"))
             with zipfile.ZipFile(cmd[cmd.index("--export-3mf") + 1], "w") as z:
-                z.writestr("Metadata/plate_1.gcode", "G1 X10")
+                z.writestr("Metadata/plate_1.gcode", "G1 X10 E0.5")
+                z.writestr("Metadata/project_settings.config", "{}")
             from subprocess import CompletedProcess
 
             return CompletedProcess(cmd, 0, "", "")

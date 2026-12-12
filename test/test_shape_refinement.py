@@ -1,9 +1,9 @@
 import unittest
 import numpy as np
 import manifold3d as md
-from optimization.refinement import rank
-from optimization.directions import extend, options
-from optimization.shape_preservation import compare
+from verification.refinement.ranking import rank
+from verification.refinement.directions import extend, options
+from verification.shape_preservation import compare
 from verification.finite_motion.tolerance import sensitivity
 from verification.finite_motion.paths import edge
 
@@ -80,7 +80,8 @@ class ShapeTests(unittest.TestCase):
 
     def test_sensitivity_is_three_valued(self):
         c = dict(origin_mm=[0] * 3, landmarks_mm=[[500, 0, 0]])
-        s = sensitivity(c, 1.01, 2.0)
+        self.assertEqual(sensitivity(c, 1.01, 2.0)["fixed"], {})
+        s = sensitivity(c, 1.01, 2.0, levels=(1., 1.5, 2.))
         self.assertEqual(
             list(s["fixed"].values())[:3],
             ["violation", "unknown", "within_numerical_bound"],

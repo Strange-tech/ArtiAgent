@@ -11,7 +11,7 @@ from verification.finite_motion.paths import edge
 from verification.finite_motion.search import replay_path
 from verification.incremental import digest, key
 
-from .shape_preservation import measure
+from ..shape_preservation import measure
 
 STAGES = (
     "geometry",
@@ -131,7 +131,8 @@ def consider(root, w, c, snapshot, /, joint, family, rationale):
         if e["op"] in ("compile", "verify") and "report" in result:
             x = searches(audited(result)).get(joint, {})
             if (
-                x.get("witness")
+                contract["tolerance_mm"] is not None
+                and x.get("witness")
                 and x.get("lower_bound_mm", 0) > contract["tolerance_mm"]
             ):
                 path = x["witness"]["path"]
@@ -157,7 +158,7 @@ def consider(root, w, c, snapshot, /, joint, family, rationale):
             strict[str(round(angle, 9))] = replay(
                 path, dict(args, allowed_rad=[lo, hi])
             )
-    from .travel_feedback import history as builds_history
+    from .guidance import history as builds_history
 
     for _, prior in builds_history(root):
         from .priority import protected_losses
@@ -183,28 +184,25 @@ def consider(root, w, c, snapshot, /, joint, family, rationale):
     tol = contract["tolerance_mm"]
     if upper is not None and lower > upper:
         bad.append("bound_conflict")
-    state = (
-        "violated"
-        if lower > tol
-        else (
-            "bounded"
-            if proof.get("status") == "pass" and upper is not None and upper <= tol
-            else "unresolved"
-        )
-    )
-    hard = (
-        "violated"
+    state = hard = "unresolved"
+    if tol is None:
+        if row.get("witness") or upper is not None:
+            state = "measured"
+    else:
+        if lower > tol:
+            state = "violated"
+        elif proof.get("status") == "pass" and upper is not None and upper <= tol:
+            state = "bounded"
         if any(
             v["status"] == "clear" and (v["lower_mm"] or 0) > tol
             for v in strict.values()
-        )
-        else "unresolved"
-    )
+        ):
+            hard = "violated"
     a = measure(w, m, s, joint, box)
     from verification.finite_motion.tolerance import sensitivity
 
     item = dict(
-        sensitivity=sensitivity(contract, lower, upper),
+        sensitivity=sensitivity(contract, lower, upper, levels=(tol,)) if tol is not None else None,
         snapshot=snapshot,
         joint=joint,
         family=family,

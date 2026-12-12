@@ -8,8 +8,8 @@ import numpy as np
 import trimesh
 from scipy.spatial.transform import Rotation
 from generation.control import check
-from optimization.priority import decision, protected_losses, score, advice
-from optimization.travel_feedback import witnesses, replay
+from verification.refinement.priority import decision, protected_losses, score, advice
+from verification.range_witnesses import witnesses, replay
 from synthesis.travel import arc_bounds, plan_limits
 
 
@@ -200,8 +200,19 @@ class RepairTests(unittest.TestCase):
         b["checks"][-2]["status"] = "fail"
         self.assertIn("assembly/previous_pass", protected_losses(a, b))
 
+    def test_changed_base_or_split_needs_review(self):
+        a, b = report(), report()
+        a["checks"].append(dict(stage="assembly", part="shell", status="pass"))
+        b["checks"].extend(
+            dict(stage="assembly", part=n, status="pass") for n in ["key", "cover"]
+        )
+        self.assertEqual(decision(a, b)["choice"], "review")
+        b["checks"][-1]["status"] = "fail"
+        self.assertEqual(decision(a, b)["choice"], "keep")
+        self.assertTrue(any("assembly_probe" in x.get("hint", "") for x in advice(b)))
+
     def test_entry_tracks_actual_order(self):
-        from optimization.sector_stop import withdrawal
+        from verification.refinement.sector_stop import withdrawal
 
         f = np.eye(4)
         p = {"assembly": [{"part": "a"}, {"part": "b", "insert": [0, 0, -2]}]}
@@ -211,7 +222,7 @@ class RepairTests(unittest.TestCase):
         self.assertIsNone(withdrawal(p, "a", "b", f))
 
     def test_channel_includes_swept_tab_and_is_closed(self):
-        from optimization.sector_stop import body, cutter
+        from verification.refinement.sector_stop import body, cutter
 
         t = dict(radial=[4.0, 5.0], angles=[-0.1, 0.1], heights=[0.0, 1.0])
         s = dict(radial=[3.8, 5.2], angles=[-0.5, 0.6], heights=[-0.2, 1.2])
@@ -224,7 +235,7 @@ class RepairTests(unittest.TestCase):
 
 
 class ControlIntegration(unittest.TestCase):
-    def test_session_exposes_c2_without_c1_or_c3(self):
+    def test_session_exposes_checks_without_synthesis_or_refinement(self):
         from generation.session import init, call
         from examples.generation import fixture as example
         import tempfile

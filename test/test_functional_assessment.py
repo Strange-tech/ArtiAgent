@@ -2,11 +2,54 @@ import math
 import unittest
 from unittest.mock import patch
 
-from generation.assessment import assessment, measurements
+from generation.assessment import assessment, function_targets, measurements
+from verification.physics.operation import sensitivity, summary
 from verification.range_extent import measure
 
 
 class FunctionalAssessment(unittest.TestCase):
+    def setUp(self):
+        self.source = dict(joints=[dict(name="arm", type="revolute")])
+        self.contract = dict(joint_use={"arm": dict(intent="hold_angle")})
+        self.gates = dict(geometry="pass", assembly="pass", slice="pass", build_volume="pass",
+                          plate_layout="pass", print_export="pass", first_release="unknown",
+                          co_print_gap="pass", wall_samples="fail")
+        self.op = dict(joint="arm", status="conditional", preload=sensitivity(.02, 5., 3., {}))
+        self.report = dict(
+            checks=[dict(stage="motion_range", joint="arm", status="unknown", coverage="pass")],
+            operation=dict(joints=[self.op]), fabrication_route=dict(status="fail", gates=self.gates),
+            physical_simulation=dict(status="simulated", summary={"arm": "traversed"}))
+
+    def targets(self):
+        return function_targets(self.report, self.source, self.contract)
+
+    def test_conditional_evidence_without_specimen_preserves_strict_route(self):
+        self.assertTrue(self.targets()["eligible_for_pass"])
+        self.assertEqual(self.targets()["wall_screen"], "fail")
+        self.assertEqual(self.report["fabrication_route"]["status"], "fail")
+        op = summary(self.report["operation"])["joints"][0]
+        self.assertEqual(op["uncalibrated_example"]["sequence"][0]["state"], "below_demand")
+        self.assertGreater(op["initial_conditions"]["supporting"], 0)
+        self.assertFalse(op["initial_conditions"]["calibrated"])
+        self.gates["first_release"] = "fail"
+        self.assertIn("first_release", self.targets()["physics_blockers"])
+
+    def test_geometry_and_all_required_travel_remain_mandatory(self):
+        for key in ("geometry", "assembly", "co_print_gap", "slice"):
+            with patch.dict(self.gates, {key: "unknown"}):
+                self.assertFalse(self.targets()["eligible_for_pass"])
+        self.report["checks"][0]["coverage"] = "fail"
+        self.assertIn("arm/travel", self.targets()["geometry_blockers"])
+
+    def test_missing_simulation_or_no_supporting_load_case_blocks_success(self):
+        self.report["physical_simulation"]["summary"] = {}
+        self.assertIn("arm/drive", self.targets()["physics_blockers"])
+        self.op["preload"] = sensitivity(10., 5., 3., {})
+        self.assertIn("arm/holding", self.targets()["physics_blockers"])
+        self.assertIsNone(summary(self.report["operation"])["joints"][0]["initial_conditions"]["example"])
+        self.contract["joint_use"]["arm"]["intent"] = "free_motion"
+        self.assertNotIn("arm/holding", self.targets()["physics_blockers"])
+
     def test_restricted_launcher_uses_current_client_decision(self):
         import tempfile
         from pathlib import Path
@@ -39,8 +82,11 @@ class FunctionalAssessment(unittest.TestCase):
                         return client()
                     return original_run(cmd,*args,**kwargs)
                 run.side_effect=route
-                output = launch.launch(root, anchor, "Test", acceptance="joint-function")
-            self.assertEqual(output["exit_code"],0)
+                output = launch.launch(root, anchor, "Test")
+            self.assertEqual(output["evidence"]["acceptance"], "joint-function")
+            self.assertFalse(output["evidence"]["function_targets"]["eligible_for_pass"])
+            self.assertEqual(output["exit_code"],2)
+            self.assertNotEqual(output["evidence"]["fabrication_route"]["status"],"pass")
             self.assertTrue(output["evidence"]["current_verification"])
             self.assertFalse(output["evidence"]["print_ready"])
             self.assertEqual(output["evidence"]["functional_assessment"]["decision"],"pass")

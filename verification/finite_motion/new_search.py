@@ -98,6 +98,11 @@ def replay(c,scene,path):
     return checked
 
 
+def exceeds_limit(c, deviation):
+    limit = c["tolerance_mm"]
+    return limit is not None and deviation > limit
+
+
 def verify_best(c,scene,ranked,stats):
     """Only use independently replayable lower bounds, including after shortening."""
     original_calls=scene.calls
@@ -114,11 +119,11 @@ def verify_best(c,scene,ranked,stats):
                 continue
             error=check["error"]
             if (abs(error["lower_mm"]-n["score"])>2e-6 or
-                    (error["lower_mm"]>c["tolerance_mm"])!=(n["score"]>c["tolerance_mm"])):
+                    exceeds_limit(c,error["lower_mm"]) != exceeds_limit(c,n["score"])):
                 failures.append(dict(status="unknown",reason="endpoint_mismatch"))
                 continue
             crossing=None
-            if error["lower_mm"]>c["tolerance_mm"]:
+            if exceeds_limit(c,error["lower_mm"]):
                 crossing=first_crossing(c,scene,candidate)
             if crossing:
                 hit=crossing["first_observed"]
@@ -187,7 +192,7 @@ def run_tree(meshes,c,connector,seed,budget,attempts):
         score=peak["error"]["lower_mm"]
         stats["max_unresolved_edge_gap_mm"]=max(stats["max_unresolved_edge_gap_mm"],
                                                peak["edge_upper_mm"]-score)
-        if score>c["tolerance_mm"] and stats["first_observed_exceedance"] is None:
+        if exceeds_limit(c,score) and stats["first_observed_exceedance"] is None:
             stats["first_observed_exceedance"]=dict(attempt=i+1,queries=scene.calls,
                                                       pending_replay=True)
         for t in sorted({1.,peak["t"]}-{0.}):
@@ -204,9 +209,13 @@ def run_tree(meshes,c,connector,seed,budget,attempts):
     if not witness:
         return dict(empty(connector,"no_replayed_extension"),stats=stats)
     lower=witness["error"]["lower_mm"]
-    fail=lower>c["tolerance_mm"]
-    return dict(connector=connector,status="fail" if fail else "unknown",
-                reason="replayed_exceedance" if fail else "no_global_bound",
+    if c["tolerance_mm"] is None:
+        status,reason="measured","replayed_deviation"
+    elif exceeds_limit(c,lower):
+        status,reason="fail","replayed_exceedance"
+    else:
+        status,reason="unknown","no_global_bound"
+    return dict(connector=connector,status=status,reason=reason,
                 witness=witness,lower_bound_mm=lower,replay=witness["replay"],stats=stats)
 
 
@@ -221,8 +230,10 @@ def search(meshes,c,*,seed=0,budget=8000,attempts=180):
     """Numerical lower bounds. Search exhaustion cannot certify bounded motion."""
     if any(type(x)!=int or x<1 for x in (budget,attempts)) or type(seed)!=int or seed<0:
         raise ValueError("Invalid search limits")
-    if not 0<c["tolerance_mm"]<math.inf:
+    if c["tolerance_mm"] is not None and not 0<c["tolerance_mm"]<math.inf:
         raise ValueError("Invalid tolerance")
+    if not 0<c.get("search_scale_mm",1.)<math.inf:
+        raise ValueError("Invalid search scale")
     connectors=sorted(set(c.get("connectors",[])))
     n=len(connectors)
     scopes=[]

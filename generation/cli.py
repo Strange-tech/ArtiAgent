@@ -32,13 +32,16 @@ def summarize(report, verified):
         report=str(Path(report["directory"]) / "report.json"),
         status=report["status"],
         print_ready=False,
+        **({"categories": report["categories"]} if "categories" in report else {}),
         physical_simulation=report.get("physical_simulation", {"status": "unknown"}),
         automatic_checks=verdict,
         independent_c2=report.get("independent_c2"),
+        fabrication_route=report.get("fabrication_route", {"status":"unknown", "reason":"Incomplete build"}),
         scope="Declared automatic checks only. Review unknowns and physical tests separately.",
         cache=report.get("cache"),
         missing=report.get("missing_parts", []),
         checks={f"{s}/{v}": n for (s, v), n in counts.items()},
+        c1_booleans=report.get("c1_booleans", {}),
         blockers=[
             {
                 k: c[k]
@@ -49,6 +52,8 @@ def summarize(report, verified):
                     "joint",
                     "reason",
                     "error",
+                    "stock_diagnosis",
+                    "topology",
                     "sampled_min_mm",
                     "location_mm",
                     "required_mm",
@@ -80,6 +85,28 @@ def calculate(op, data):
 
 
 def run(args):
+    if args.command == "c2-evaluate":
+        from verification.external import evaluate
+        result = evaluate(args.build, args.output, slicing=args.slice_a1,
+                          dynamics=args.dynamics, fine=args.fine, drive_past_s=args.drive_past_s,
+                          cycles=args.cycles, bidirectional=args.bidirectional,
+                          robustness=args.robustness, inversion=args.inversion, operation=args.operation,
+                          holding=args.holding, tolerance=args.tolerance, loaded_hold=args.loaded_hold,
+                          offsets_mm=args.offsets_mm)
+        emit(result)
+        if result.get("slice", {}).get("status") == "fail":
+            return 1
+        if result.get("slice", {}).get("status", "pass") != "pass":
+            return 2
+        if args.dynamics:
+            trials = result["dynamics"].get("trials", [])
+            if not trials or any(t["outcome"] != "traversed" for t in trials):
+                return 2
+        # Exit 0 denotes measurement completion only, not robustness or printability.
+        if any(result[key].get("status") != "measured"
+               for key in ("environment", "tolerance", "operation", "loaded_hold") if key in result):
+            return 2
+        return 0
     if args.command == "c2-step-range":
         from verification.step_range import audit
 
@@ -87,11 +114,11 @@ def run(args):
         emit(result)
         return 1 if result.get("witness") else 2  # Finite search alone gives no global upper bound.
     if args.command == "serve-step-review":
-        from optimization.step_review import serve
+        from verification.refinement.step_review import serve
         serve(args.directory)
         return 0
     if args.command == "refine-step-stop":
-        from optimization.step_refinement import refine
+        from verification.refinement.step_refinement import refine
 
         paths = []
         for filename in args.replay:
@@ -310,10 +337,31 @@ def run(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+    a = sub.add_parser("c2-evaluate", help="Independent physical checks of a saved build",
+                       epilog="Robustness checks are measurements. Completion does not certify printability.")
+    a.add_argument("build", type=Path)
+    a.add_argument("--output", type=Path, required=True)
+    a.add_argument("--slice-a1", action="store_true")
+    a.add_argument("--dynamics", action="store_true")
+    a.add_argument("--inversion", action="store_true", help="Free-body retention under gravity reorientation")
+    a.add_argument("--holding", action="store_true", help="Drift with and without a sustained load")
+    a.add_argument("--operation", action="store_true", help="Operating states, gravity torque and conditional preload from saved plan")
+    a.add_argument("--loaded-hold", action="store_true", help="Run --operation plus experimental free-body release with internal screw elasticity")
+    a.add_argument("--tolerance", action="store_true", help="Manufacturing sensitivity of sampled clearances")
+    a.add_argument("--robustness", action="store_true", help="Run --inversion --holding --tolerance")
+    a.add_argument("--offsets-mm", type=float, nargs="+", metavar="MM",
+                   help="Positive error magnitudes per surface for tight and loose cases (0.05 0.10 0.15)")
+    a.add_argument("--fine", action="store_true", help="Half timestep, extra contact samples")
+    a.add_argument("--cycles", type=int, default=1,
+                   help="Consecutive complete turns or bounded cycles per start")
+    a.add_argument("--bidirectional", action="store_true",
+                   help="Drive each feasible starting direction from rest")
+    a.add_argument("--drive-past-s", type=float, default=0.,
+                   help="Continue the same drive past each bounded target for up to 1 s")
     a = sub.add_parser("c2-step-range", help="Find opening-stop bypasses in a world-X STEP hinge scene")
     a.add_argument("design", type=Path)
     a.add_argument("--horizon", type=float, default=180.)
-    a = sub.add_parser("refine-step-stop", help="Run STEP C2, local C3 stop repair, and independent C2 replay")
+    a = sub.add_parser("refine-step-stop", help="Check a STEP stop, revise its geometry and independently replay the path")
     a.add_argument("design", type=Path)
     a.add_argument("output", type=Path)
     a.add_argument("--replay", action="append", type=Path, default=[])
@@ -367,7 +415,8 @@ def main(argv=None):
         a.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
         a.add_argument("--budget", type=int, default=8000)
         a.add_argument("--attempts", type=int, default=180)
-        a.add_argument("--tolerance-mm", type=float, default=1.0)
+        a.add_argument("--tolerance-mm", type=float,
+                       help="Explicit task limit for off-path deviation. Default is measurement only.")
         a.add_argument("--hard-stops", action="store_true")
     a = sub.add_parser(
         "benchmark",
@@ -375,7 +424,8 @@ def main(argv=None):
     )
     a.add_argument("dataset", type=Path)
     a.add_argument("--work", type=Path, required=True)
-    a.add_argument("--tolerance-mm", type=float, default=1.0)
+    a.add_argument("--tolerance-mm", type=float,
+                   help="Explicit task limit for off-path deviation. Default is measurement only.")
     a.add_argument("--budget", type=int, default=16000)
     a.add_argument("--seed", type=int, default=0)
     a.add_argument(
@@ -473,8 +523,8 @@ def main(argv=None):
             a.add_argument("action")
             a.add_argument("json", nargs="?", default="{}")
         if name == "generate":
-            a.add_argument("--acceptance", choices=("fabrication", "joint-function"), default="fabrication",
-                           help="Use strict fabrication checks or a Codex judgment of joint function")
+            a.add_argument("--acceptance", choices=("fabrication", "joint-function"),
+                           help="Physical sessions default to joint-function. Use fabrication for strict checks.")
             a.add_argument("prompt")
             a.add_argument("--image", type=Path)
     try:

@@ -77,6 +77,14 @@ class CodexToolsTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(summary["automatic_checks"], "blocked")
 
+    def test_unknown_manufacturing_route_still_blocks_a_mechanism(self):
+        report = dict(directory=str(self.w), status="incomplete", renders=["arm", "base"],
+                      checks=[dict(stage="motion", status="pass"),
+                              dict(stage="fabrication_route", status="unknown")])
+        result = summarize(report, True)
+        self.assertEqual(result["automatic_checks"], "blocked")
+        self.assertEqual(result["blockers"], [{"stage": "fabrication_route"}])
+
     def test_only_complete_uncached_checks_can_be_validated(self):
         report = dict(
             directory=str(self.w),

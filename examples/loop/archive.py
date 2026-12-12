@@ -3,7 +3,7 @@
 import csv, json, sys
 from pathlib import Path
 import numpy as np
-from optimization.shape_preservation import global_change
+from verification.shape_preservation import global_change
 from verification.solids import load_volume
 from verification.independent import build_hashes
 

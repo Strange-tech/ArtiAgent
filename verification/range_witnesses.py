@@ -1,17 +1,40 @@
-"""Reuse C2's path representation and replay kernel across changes of hardware."""
+"""Read, extract and replay motion-range evidence without editing a candidate."""
 
-import json
 import math
-from pathlib import Path
 
 import numpy as np
 
-from verification.finite_motion.multi_paths import MultiScene
-from verification.finite_motion.paths import edge
-from verification.finite_motion.search import group
-from verification.incremental import key, digest
-from verification.solids import unit
-from .priority import advice, decision, passed, travel
+from .finite_motion.multi_paths import MultiScene
+from .finite_motion.paths import edge
+from .finite_motion.search import group
+from .incremental import key
+from .solids import unit
+
+
+def rows(report, stage):
+    return [r for r in report.get("checks", []) if r["stage"] == stage]
+
+
+def passed(report, stage):
+    items = rows(report, stage)
+    return bool(items) and all(r["status"] == "pass" for r in items)
+
+
+def travel(report):
+    probes = report.get("draft_detours", {})
+    result = {}
+    for row in rows(report, "motion_range"):
+        name = row["joint"]
+        result[name] = dict(
+            row, escape=dict(row.get("escape") or probes.get(name) or {})
+        )
+    for path in report.get("refinement", {}).get("prior_paths", []):
+        if path["status"] != "clear" or path["joint"] not in result:
+            continue
+        row = result[path["joint"]]
+        side = path["side"]
+        row.setdefault("surviving", {})[side] = path
+    return result
 
 
 def witnesses(report, source):
@@ -76,62 +99,6 @@ def replay(meshes, plan, source, records):
             row.update(status="unknown", reason=str(exc))
         results.append(row)
     return results
-
-
-def history(root):
-    """Load immutable per-build reports, including individual grid trials."""
-    log = root / "audit.jsonl"
-    if not log.exists():
-        return
-    for line in log.read_text().splitlines():
-        event = json.loads(line)
-        if event["op"] not in ("compile", "verify", "optimize", "repair"):
-            continue
-        result = event.get("result", {})
-        for item, snap in zip(
-            result.get("trials", [result]), event.get("snapshots", [])
-        ):
-            if "report" not in item:
-                continue
-            p = Path(item["report"])
-            raw = p.read_bytes()
-            if digest(raw) != item["report_sha256"]:
-                raise ValueError("Archived build changed")
-            yield snap["snapshot"], json.loads(raw)
-
-
-def feedback(root, report, current):
-    old = list(history(root))
-    out = dict(
-        tasks=[],
-        prior_paths=[],
-        comparison=[],
-        scope="Draft advice. A blocked replay excludes one path only. Inspect visible tradeoffs, select an earlier snapshot if needed and verify independently.",
-    )
-    if current is not None and passed(report, "geometry"):
-        meshes, plan, source = current
-        paths = [w for _, r in old for w in witnesses(r, source)]
-        out["prior_paths"] = replay(meshes, plan, source, paths)
-        from .assembly_feedback import diagnose
-
-        try:
-            installation = diagnose(report, meshes, plan)
-        except (ValueError, RuntimeError, ArithmeticError, KeyError) as exc:
-            installation = dict(state="unknown", reason=str(exc))
-        if installation is not None:
-            out["installation"] = installation
-    report = dict(report, refinement=out)
-    out["tasks"] = advice(report)
-    incumbent = None
-    for snap, previous in old:
-        if incumbent is None or decision(incumbent[1], previous)["choice"] == "advance":
-            incumbent = (snap, previous)
-        out["comparison"].append(dict(snapshot=snap, **decision(previous, report)))
-    if incumbent:
-        out["compare_to_saved"] = dict(
-            snapshot=incumbent[0], **decision(incumbent[1], report)
-        )
-    return out
 
 
 def detours(report, assembly, budget=24):

@@ -75,6 +75,12 @@ def inspect():
                 names.extend(name + "." + x["name"] for x in tool["tools"])
             else:
                 names.append(name)
+        # Codex CLI 0.177.1 qualifies the built-in question tool. Match
+        # only that exact alias, retaining the raw names for auditing.
+        names_for_check = {
+            "request_user_input" if n == "message_user.request_user_input" else n
+            for n in names
+        }
         required = {"mcp__artiagent." + name for name in MCP_TOOLS}
         allowed = required | {
             "list_mcp_resources",
@@ -84,7 +90,7 @@ def inspect():
         }
         return dict(
             tools=names,
-            passed=required <= set(names) <= allowed,
+            passed=required <= names_for_check <= allowed,
             scope="First request only, local fallback model metadata, no inference",
         )
 

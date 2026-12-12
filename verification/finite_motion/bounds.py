@@ -349,7 +349,7 @@ def bound(
     source,
     joint,
     landmarks_mm,
-    tolerance_mm,
+    tolerance_mm=None,
     method="auto",
     balls=None,
     moving=None,
@@ -361,7 +361,7 @@ def bound(
 
     j, p, z = joint_data(source, joint)
     names = group(plan, source, j, moving)
-    if not 0 < tolerance_mm < math.inf or method not in (
+    if (tolerance_mm is not None and not 0 < tolerance_mm < math.inf) or method not in (
         "guides",
         "chart",
         "annular",
@@ -406,6 +406,12 @@ def bound(
             meshes, names, p, z, landmarks_mm, allowed_rad, balls, **grid
         )
     upper = proof["upper_mm"]
+    status = "unknown"
+    if upper is not None:
+        if tolerance_mm is None:
+            status = "measured"
+        elif upper <= tolerance_mm:
+            status = "pass"
     return dict(
         out,
         proof=proof,
@@ -414,7 +420,7 @@ def bound(
         landmarks_mm=points(landmarks_mm).tolist(),
         allowed_rad=list(interval(allowed_rad)),
         global_upper_mm=upper,
-        status="pass" if upper is not None and upper <= tolerance_mm else "unknown",
+        status=status,
     )
 
 

@@ -70,8 +70,8 @@ if __name__ == "__main__":
 
 
 def check_development(root):
-    """Compare new C3 suggestions to the paths replayed in the separate diagnostic."""
-    from optimization.assembly_feedback import diagnose
+    """Compare refinement suggestions to the paths replayed in the separate diagnostic."""
+    from verification.refinement.assembly_feedback import diagnose
 
     d = root / "runs/study1/12/guided"
     r = choices(d)["selected"]
@@ -93,4 +93,4 @@ def check_development(root):
     (out / "12-plan-candidate.json").write_text(
         json.dumps(dict(plan, assembly=steps), indent=2) + "\n"
     )
-    print("new C3 reproduced both independently replayed assembly routes")
+    print("refinement reproduced both independently replayed assembly routes")

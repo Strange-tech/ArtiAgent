@@ -301,6 +301,7 @@ def layout(folder, meshes, plan):
     for plate in plates:
         for item in plate["items"]:
             n = item["part"]
+            item["members"] = plan.get("unit_members", {}).get(n, [n])
             area, stable = support(meshes[n])
             item["contact_mm2"] = area
             item["uniform_center_inside_contact"] = stable

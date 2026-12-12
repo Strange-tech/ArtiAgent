@@ -2,31 +2,7 @@
 
 import math
 
-
-def rows(report, stage):
-    return [r for r in report.get("checks", []) if r["stage"] == stage]
-
-
-def passed(report, stage):
-    items = rows(report, stage)
-    return bool(items) and all(r["status"] == "pass" for r in items)
-
-
-def travel(report):
-    probes = report.get("draft_detours", {})
-    result = {}
-    for row in rows(report, "motion_range"):
-        name = row["joint"]
-        result[name] = dict(
-            row, escape=dict(row.get("escape") or probes.get(name) or {})
-        )
-    for path in report.get("refinement", {}).get("prior_paths", []):
-        if path["status"] != "clear" or path["joint"] not in result:
-            continue
-        row = result[path["joint"]]
-        side = path["side"]
-        row.setdefault("surviving", {})[side] = path
-    return result
+from ..range_witnesses import passed, rows, travel
 
 
 def appearance(report):
@@ -175,6 +151,13 @@ def decision(before, after):
     """A draft recommendation only. Preserve tradeoffs for review, never auto-pass."""
     losses = protected_losses(before, after)
     prev, now = motion_key(before), motion_key(after)
+    if losses == ["assembly/previous_pass"] and passed(after, "assembly"):
+        return dict(
+            choice="review",
+            lost=[],
+            unmatched=losses,
+            reason="The new sequence passed but old step IDs changed. Check the new base, split parts, closure and attachment before comparing designs.",
+        )
     if losses:
         return dict(
             choice="keep", lost=losses, reason="Previously passing checks regressed."
@@ -297,7 +280,14 @@ def advice(report):
             tasks.append(task)
     for stage in ("preservation", "interface", "assembly"):
         if any(r["status"] != "pass" for r in rows(report, stage)):
-            tasks.append(dict(priority=1, action="restore_" + stage))
+            task = dict(priority=1, action="restore_" + stage)
+            if stage == "assembly":
+                task["hint"] = (
+                    "Inspect the blocked step and its neighbours. See assembly_strategies. "
+                    "For loose prints, order and assembly_probe can test access and closure. "
+                    "Choose the design change from the evidence."
+                )
+            tasks.append(task)
     thin = [
         r.get("part") for r in rows(report, "wall_samples") if r["status"] == "fail"
     ]

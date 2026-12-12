@@ -116,8 +116,10 @@ def request(
         ),
         None,
     )
-    if not contract or contract["tolerance_mm"] != args["tolerance_mm"]:
+    if not contract or contract["tolerance_mm"] != args.get("tolerance_mm"):
         raise ValueError("Need a current complete frozen search")
+    if contract["tolerance_mm"] is None:
+        return dict(grant=None, reason="Measured deviation alone does not justify region expansion")
     kw = {
         k: contract[k]
         for k in ("joint", "moving", "allowed_rad", "landmarks_mm", "tolerance_mm")
@@ -147,7 +149,7 @@ def request(
             np.minimum(seed[1] + limit, box[1] + delta),
         ]
     )
-    from optimization.directions import extend, options
+    from .directions import extend, options
     from verification.finite_motion.locality import displacement
 
     result["opportunities"] = options(box, seed, limit, p, z, evidence)

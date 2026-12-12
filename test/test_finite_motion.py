@@ -100,6 +100,20 @@ class Metric(unittest.TestCase):
 
 
 class Paths(unittest.TestCase):
+    def test_search_measurement_without_a_limit(self):
+        from verification.finite_motion.search import replay_path
+
+        meshes = dict(base=box([2, 2, 2], O), arm=box([1, 1, 1], [5, 0, 0]))
+        result = search(meshes, PLAN, SOURCE, "pivot", attempts=40)
+        self.assertEqual(result["status"], "measured")
+        self.assertIsNone(result["first_failure"])
+        self.assertGreater(result["lower_bound_mm"], 1.0)
+        replay = replay_path(meshes, PLAN, SOURCE, "pivot", result["witness"]["path"],
+                             result["contract"]["landmarks_mm"])
+        self.assertEqual(replay["status"], "clear")
+        self.assertIsNone(replay["endpoint_exceeds"])
+        self.assertAlmostEqual(replay["error"]["lower_mm"], result["lower_bound_mm"])
+
     def test_touch_slide_and_between_endpoint_obstacle(self):
         m = dict(base=box([2, 2, 2], O), arm=box([1, 1, 1], [1.5, 0, 0]))
         slide = [edge(O, [0, 3, 0])]

@@ -7,12 +7,11 @@
 | 先看哪里 | 回答什么问题 | 关键入口 |
 | --- | --- | --- |
 | [C1 合成](synthesis/README.md) | 原件已经限制了哪些运动，哪里还有空间加材料？ | [`analysis.py`](synthesis/analysis.py) 组织路径探测、安装位置搜索和机构排序。Agent 读取证据并写 `design.py` |
-| [C2 验证](verification/README.md) | 能否装入、走完目标行程，是否存在非预期运动或意外脱落？ | `compiler.py` 组织检查，`finite_motion/` 负责路径搜索、回放和适用条件下的上界 |
-| [C3 优化](optimization/README.md) | 哪些局部修改可以阻断反例，同时保住原有功能与外形？ | `counterexample.py` 提议修改，`refinement.py` 比较候选并检查退化 |
+| [C2 验证与修订](verification/README.md) | 能否装配并走完规定行程？若能绕过限位，怎样修订并复验？ | [验证](verification/validation.py) 记录证据，[反馈](verification/feedback.py) 汇总可回放路径，[修订工具](verification/refinement/README.md) 帮助 Agent 选择改法 |
 
 [modeling](modeling/README.md) 运行隔离的 Blender，导出网格、URDF 和预览。[generation](generation/README.md) 连接 Codex CLI，冻结输入和验证条件。`main.py` 只启动命令行。`assets/` 存数据，`outputs/` 存每次独立运行。
 
-Agent 读四份短指南，分别是[建模](skills/modeling.md)、[机构选择](skills/mechanism_design.md)、[制造检查](skills/fabrication.md)和[反例优化](skills/optimization.md)。可以直接写 `bpy` 和 `bmesh`，无需选模板或切换后端。
+Agent 读四份短指南，分别是[建模](skills/modeling.md)、[机构选择](skills/mechanism_design.md)、[制造检查](skills/fabrication.md)和[反例引导的修订](skills/refinement.md)。可以直接写 `bpy` 和 `bmesh`，无需选模板或切换后端。
 
 实体设计阶段，Agent 按需查阅[关节分类](skills/references/joint_taxonomy.md)、[防脱](skills/references/retention_strategies.md)、[装配路径](skills/references/assembly_strategies.md)和 [FDM 尺寸与校准](skills/references/fdm_design_priors.md)。例如，转轮已有轴孔时，先检查它能否侧倾或沿轴滑出，再决定补支撑还是补止退。选型依据写入每个候选的 `plan.design`。
 
@@ -56,12 +55,18 @@ python main.py synthesize "$R/physical/seed" --full
 
 ## 如何解释结果
 
-受限实体会话的 `compile` 和 `verify` 会尝试在候选实体上回放 C1 发现的偏离和越界路径。回放按声明归属刚性分组，只提供诊断线索。路径仍通畅时可以据此启动 C3 局部修改。回放本身不会改模型，也不会自动启动优化。
+受限实体会话的 `compile` 和 `verify` 会尝试在候选实体上回放 C1 发现的偏离和越界路径。回放按声明归属刚性分组，只提供诊断线索。路径仍通畅时，Agent 可结合目标行程、装配和外观选择修改。回放不会改模型。修改后重新检查原路径，并独立搜索新路径。
 
 只改计划可以复用未变化的几何。任意 Python 代码或输入网格改变时，保守地重建各件。最终 `verify` 跳过增量缓存。报告里的通过只覆盖实际执行的检查。搜索未发现偏移不能证明上界，规定运动无碰撞也不能保证连接可靠。材料、配合、负载、切片和实物验证分别报告。
 
 ## 迁移与开发
 
+原顶层优化模块已并入 `verification/refinement/`。独立的路径复现和外观测量在 `verification/` 下。旧实验记录中的 C3 对应现在 C2 的修订环节。
+
 旧入口统一改用 `python main.py`。旧会话绑定了原程序和文档的指纹，保留原记录，新实验从原始 URDF 或图片重新冻结。旧建模脚本需要转换为原生 Python。旧实现可通过 Git 历史查看。实验数据、构建产物和单独维护的 Overleaf 工作树保存在本地。
 
-回归测试用 `python -m unittest discover -s test -v`。测试包括隔离边界、C1 查询、C2 失败案例与 C3 修复。请同时查看跳过项和未验证属性。
+回归测试用 `python -m unittest discover -s test -v`。测试包括隔离边界、C1 查询、C2 验证、反例修订与复验。请同时查看跳过项和未验证属性。
+
+### 复测已生成的实体
+
+在项目根目录执行 `python main.py c2-evaluate "$BUILD" --slice-a1 --dynamics --fine --output "$RUN/c2-test"`。输入为一次完整构建目录，输出路径须为新目录。独立生成 A1 刀路和自由刚体实测轨迹。配置与证据范围见 [C2 复测指南](verification/README.md#c2-复测既有终稿)。

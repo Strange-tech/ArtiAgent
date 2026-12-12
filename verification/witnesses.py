@@ -1,4 +1,4 @@
-"""Session-local, content-addressed evidence for reproduced motion violations."""
+"""Session-local, content-addressed evidence for replayed motion paths."""
 import json
 import re
 from pathlib import Path
@@ -17,12 +17,15 @@ def record(root, build, source, finding):
     directory = root/"witnesses"
     directory.mkdir(exist_ok=True)
     (directory/(token+".json")).write_text(json.dumps(data, allow_nan=False))
-    return dict(witness_id=token, joint=joint["name"], kind=data["kind"],
-                parent=joint["parent"], child=joint["child"])
+    result = dict(witness_id=token, joint=joint["name"], kind=data["kind"],
+                  parent=joint["parent"], child=joint["child"])
+    if data.get("measurement_only"):
+        result.update(measurement_only=True, lower_mm=data["error"]["lower_mm"])
+    return result
 
 
 def collect(root, report, source):
-    from optimization.travel_feedback import witnesses
+    from .range_witnesses import witnesses
     findings = list(witnesses(report, source))
     for joint, detour in report.get("draft_detours", {}).items():
         for side in ("lower", "upper"):
@@ -43,7 +46,7 @@ def collect(root, report, source):
 
 
 def independent_findings(report):
-    """Register held-out paths only after the verifier has replayed the exceedance."""
+    """Preserve replayable measurements separately from explicit violations."""
     from verification.independent import verified
 
     directory = Path(report["directory"]) / "independent"
@@ -59,8 +62,10 @@ def independent_findings(report):
                 connector = scope.get("connector")
                 context = dict(joint=row["joint"], seed=run["seed"], connector=connector,
                                scope="free_hardware" if connector else "fixed_group", contract=contract)
-                if lower > contract["tolerance_mm"]:
+                limit = contract["tolerance_mm"]
+                if (limit is None and lower > 0) or (limit is not None and lower > limit):
                     yield dict(context, kind="independent_play", path=witness["path"],
+                               measurement_only=limit is None,
                                error=witness["error"], crossing=witness.get("crossing"))
                 key = "free_connector_overtravel" if connector else "tree_overtravel"
                 for side, hit in row.get("motion_range", {}).get(key, {}).items():
@@ -103,7 +108,7 @@ def replay(w, data):
             checked["travel"] = path_travel(joint, data["path"])[-1]
         return checked
     if data["kind"] != "off_axis":
-        from optimization.travel_feedback import replay as replay_range
+        from .range_witnesses import replay as replay_range
         return replay_range(meshes, plan, source, [data])[0]
     c = data["contract"]
     spec = next(j for j in source["joints"] if j["name"] == data["joint"])

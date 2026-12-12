@@ -10,7 +10,7 @@ header{font-weight:700;letter-spacing:.13em;color:#007063;font-size:13px}h1{font
 <div class="grid"></div>
 <p id="legend"><b>动画按输入行程播放。</b> 即使结构会碰撞，动画也会继续。判断实际可达范围请看验证结果。两端限位只检查沿轴运动。额外行程区间从已走通的位置到已发现碰撞的位置，向外取整。综合行程还检查能否绕过限位。未定表示证据不足。自由旋转无需端点。刚性装配失败的卡扣仍需单独验证弹性。轮廓差异按静止姿态的七个方向计算。</p>
 <section id="detail" hidden><h2></h2><img style="width:100%" alt="实测零件截面"></section><script>
-const {items,frame}=__PAYLOAD__, $=q=>document.querySelector(q),labels=['虚拟输入','对照组','完整组'],desc=['规定轴线与行程','Codex + Blender + C2','Codex + Blender + C1、C2、C3'];
+const {items,frame}=__PAYLOAD__, $=q=>document.querySelector(q),labels=['虚拟输入','对照组','完整组'],desc=['规定轴线与行程','Codex + Blender + 仅验证','Codex + Blender + C1、C2'];
 let idx=0,stage='selected',playing=true,t=0,last=0,rev=0,c={},status={pass:'通过',fail:'失败',unknown:'未定',not_run:'未检查'};
 const val=(j,x)=>j.type==='prismatic'?x.toFixed(1)+' mm':(x*180/Math.PI).toFixed(1)+'°';
 const pct=x=>x?Number(x).toFixed(2)+'%':'—';

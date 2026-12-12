@@ -29,7 +29,8 @@ def save(path, obj):
 
 
 def combine(states):
-    states = [x for x in states if x != "not_applicable"]
+    # A replayed measurement has no pass/fail semantics without a task limit.
+    states = [x for x in states if x not in ("not_applicable", "measured")]
     if "fail" in states:
         return "fail"
     if not states:
@@ -333,11 +334,14 @@ def summarize(out):
             )
             row[key] = best[key] if best else None
             row[tag + "_path"] = best["path"] if best else None
-            row[tag] = (
-                "not_run"
-                if not row["runs"]
-                else "fail" if best and best[key] > t["tolerance_mm"] else "unknown"
-            )
+            if not row["runs"]:
+                row[tag] = "not_run"
+            elif best is None:
+                row[tag] = "unknown"
+            elif t["tolerance_mm"] is None:
+                row[tag] = "measured"
+            else:
+                row[tag] = "fail" if best[key] > t["tolerance_mm"] else "unknown"
         row["relative_to_span"] = (
             row["lower_mm"] / t["span_mm"] if row["lower_mm"] is not None else None
         )
@@ -482,7 +486,7 @@ def full_check(work, report, *, visual=True):
         reason=" | ".join(x["joint"] + ": " + str(x["reason"]) for x in details if x["status"] != "pass"),
         status=combine(x["status"] for x in details),
         results=details,
-        scope="Range first, then fixed-group play. Independent hardware paths are diagnostic.",
+        scope="Prescribed travel and range. Fixed-group deviation is measured unless explicitly limited. Independent hardware paths are diagnostic.",
     )
 
 
@@ -512,6 +516,11 @@ def fixed_verdict(target, row, c, checks, motion):
     upper = min(uppers, default=None)
     if upper is not None and lower is not None and lower > upper + 2e-6:
         status, reason = "unknown", "inconsistent_bounds"
+    elif target["tolerance_mm"] is None:
+        if lower is not None or upper is not None:
+            status, reason = "measured", "deviation_bounds_only"
+        else:
+            status, reason = "unknown", row.get("reason") or "no_deviation_measurement"
     elif lower is not None and lower > target["tolerance_mm"]:
         status, reason = "fail", "replayed_fixed_group_violation"
     elif upper is not None and upper <= target["tolerance_mm"]:

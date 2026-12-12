@@ -34,6 +34,9 @@ class ObjectiveTests(unittest.TestCase):
     def test_status(self):
         self.assertEqual(combine(["not_run", "pass"]), "unknown")
         self.assertEqual(combine(["not_applicable", "pass"]), "pass")
+        self.assertEqual(combine(["measured"]), "not_applicable")
+        self.assertEqual(combine(["measured", "pass"]), "pass")
+        self.assertEqual(combine(["measured", "fail"]), "fail")
         self.assertEqual(combine(["fail", "unknown"]), "fail")
         self.assertIsNone(verified(dict(witness=dict(replay=dict(status="unknown")))))
 
@@ -76,7 +79,18 @@ class ObjectiveTests(unittest.TestCase):
             )
             out = root / "out"
             result = audit(root, root, out, frozen=frozen)
-            self.assertEqual(result["joints"][0]["fixed_play"], "fail")
+            row = result["joints"][0]
+            self.assertIsNone(row["reference_mm"])
+            self.assertGreater(row["fixed_mm"], 1.)
+            self.assertEqual((row["fixed_play"], row["play"]), ("measured", "measured"))
+            replay = data(out / row["fixed_play_path"])["fixed_group"]
+            self.assertEqual(replay["status"], "measured")
+            self.assertIsNone(replay["stats"]["first_observed_exceedance"])
+            self.assertIsNone(replay["witness"]["crossing"])
+            self.assertEqual(verified(replay), row["fixed_mm"])
+            explicit = audit(root, root, root / "explicit", seeds=[3], attempts=20,
+                             budget=400, tolerance_mm=0.5, gallery=False)
+            self.assertEqual(explicit["joints"][0]["fixed_play"], "fail")
             self.assertTrue((out / "index.html").exists())
             self.assertNotIn("/*DATA*/", (out / "index.html").read_text())
             self.assertFalse(result["print_ready"])
@@ -114,3 +128,8 @@ class ObjectiveTests(unittest.TestCase):
         self.assertEqual(status(dict(bound, moving=["another"])), "unknown")
         self.assertEqual(status(bound, 1.2), "unknown")
         self.assertEqual(status(dict(bound, global_upper_mm=2.0), 1.2), "fail")
+        c["tolerance_mm"] = None
+        self.assertEqual(status(bound), "measured")
+        self.assertEqual(status(bound, 1.2), "unknown")  # contradictory evidence
+        self.assertEqual(status({}, 1.2), "measured")
+        self.assertEqual(status({}, None), "unknown")

@@ -184,7 +184,7 @@ class Research(unittest.TestCase):
             ]["prepared"]
             a = init(w, Path(prepared), example("contract"))["anchor"]
             call(w, a, "submit", example("design"))
-            from optimization.constraint_analysis import apply_box
+            from verification.refinement.constraint_analysis import apply_box
 
             # One width changes the square head from passable to obstructing.
             template = apply_box(

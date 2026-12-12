@@ -16,7 +16,7 @@ from synthesis.travel import arc_bounds, fits
 from verification.analysis import current, read
 from verification.preflight import link_boxes
 from verification.solids import solid, overlap
-from .priority import travel, passed
+from ..range_witnesses import travel, passed
 
 
 def mesh_data(frame, radial, angles, heights):

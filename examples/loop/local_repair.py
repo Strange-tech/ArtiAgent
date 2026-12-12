@@ -5,8 +5,8 @@ from pathlib import Path
 from generation.session import init, call, EDITABLE, work, read, review
 from modeling.export import save
 from examples.loop.run import setup, ROOT
-from optimization.priority import decision, travel
-from optimization.travel_feedback import history
+from verification.refinement.priority import decision, travel
+from verification.refinement.guidance import history
 
 
 def run(study, version, case):

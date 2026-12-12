@@ -13,8 +13,8 @@ from .pose_error import FULL, contains_travel, interval, landmarks, points, pose
 def task(
     source,
     joint,
-    tolerance_mm,
-    landmarks_mm,
+    tolerance_mm=None,
+    landmarks_mm=None,
     allowed_rad=FULL,
     required_rad=None,
     tracking_mm=0.0,
@@ -30,7 +30,9 @@ def task(
     required = interval(j["limits"] if required_rad is None else required_rad)
     if not contains_travel(required, allowed_rad):
         raise ValueError("Allowed travel must contain required travel modulo one turn")
-    if not (0 < tolerance_mm < math.inf and 0 <= tracking_mm < math.inf):
+    if (tolerance_mm is not None and not 0 < tolerance_mm < math.inf) or not (
+        0 <= tracking_mm < math.inf
+    ):
         raise ValueError("Invalid tolerances")
     if any(
         type(x) != int or not 0 < x <= limit
@@ -142,7 +144,7 @@ def guided_step(node, step, p):
     return edge(rot * 0.75, (shift + normal * relief) * 0.75)
 
 
-def search(meshes, plan, source, joint, tolerance_mm, landmarks_mm=None, **options):
+def search(meshes, plan, source, joint, tolerance_mm=None, landmarks_mm=None, **options):
     j = next((j for j in source["joints"] if j["name"] == joint), None)
     if not j:
         raise ValueError("Unknown joint")
@@ -191,7 +193,10 @@ def search(meshes, plan, source, joint, tolerance_mm, landmarks_mm=None, **optio
     zero = np.zeros(3)
     rng = np.random.default_rng(c["seed"])
     lever = max(1.0, float(np.linalg.norm(points(landmarks_mm) - p, axis=1).max()))
-    angle = min(0.18, 1.45 * tolerance_mm / lever)
+    # Keep the historical proposal sizes for comparable measurements.
+    step_mm = 1.0 if tolerance_mm is None else tolerance_mm
+    c["search_scale_mm"] = step_mm
+    angle = min(0.18, 1.45 * step_mm / lever)
     counts = Counter()
     nodes = [dict(pose=np.eye(4), path=[], checks=[], score=0.0)]
     roots = [0]
@@ -213,7 +218,7 @@ def search(meshes, plan, source, joint, tolerance_mm, landmarks_mm=None, **optio
         if scene.boxes and nodes[0]["near"]["gap_mm"] <= 1e-6:
             for v in np.vstack([np.eye(3), -np.eye(3)]):
                 pending.appendleft(
-                    (0, edge(zero, v * 1.3 * tolerance_mm), "slide", None)
+                    (0, edge(zero, v * 1.3 * step_mm), "slide", None)
                 )
         for v in [x, -x, y, -y]:
             pending.append((0, edge(v * angle, zero), "tilt", None))
@@ -226,7 +231,7 @@ def search(meshes, plan, source, joint, tolerance_mm, landmarks_mm=None, **optio
                             z
                             * sign
                             * min(
-                                0.12 * tolerance_mm, 0.35 * nodes[0]["near"]["gap_mm"]
+                                0.12 * step_mm, 0.35 * nodes[0]["near"]["gap_mm"]
                             ),
                         ),
                         "mixed",
@@ -234,9 +239,9 @@ def search(meshes, plan, source, joint, tolerance_mm, landmarks_mm=None, **optio
                     )
                 )
         for v in [z, -z, x, -x, y, -y]:
-            pending.append((0, edge(zero, v * 1.3 * tolerance_mm), "translation", None))
+            pending.append((0, edge(zero, v * 1.3 * step_mm), "translation", None))
         for v in [z, -z, x, -x, y, -y]:
-            pending.append((0, edge(zero, v * 0.45 * tolerance_mm), "approach", None))
+            pending.append((0, edge(zero, v * 0.45 * step_mm), "approach", None))
         if c["allowed_rad"][1] - c["allowed_rad"][0] < 2 * math.pi:
             for a in (c["allowed_rad"][0] - angle, c["allowed_rad"][1] + angle):
                 pending.append((0, edge(z * a, zero), "overtravel", None))
@@ -255,7 +260,7 @@ def search(meshes, plan, source, joint, tolerance_mm, landmarks_mm=None, **optio
                 scale = float(rng.choice([0.08, 0.25, 0.55, 1.0, 1.6]))
                 gap = parent["near"]["gap_mm"]
                 shift = unit(rng.normal(size=3)) * rng.choice(
-                    [gap * 0.5, tolerance_mm * scale, 0.0]
+                    [gap * 0.5, step_mm * scale, 0.0]
                 )
                 rot = unit(rng.normal(size=3)) * angle * scale
                 if rng.random() < 0.22:
@@ -295,7 +300,9 @@ def search(meshes, plan, source, joint, tolerance_mm, landmarks_mm=None, **optio
             evidence = dict(path=path, segments=checks, pose=pose.tolist(), error=error)
             if score > result["lower_bound_mm"] or result["witness"] is None:
                 result.update(lower_bound_mm=score, witness=evidence)
-            if score > tolerance_mm and result["status"] != "fail":
+            if tolerance_mm is None:
+                result["status"] = "measured"
+            elif score > tolerance_mm and result["status"] != "fail":
                 result.update(
                     status="fail",
                     first_failure=dict(evidence, queries=scene.calls, attempt=k + 1),
@@ -355,7 +362,7 @@ def replay_path(
     joint,
     path,
     landmarks_mm,
-    tolerance_mm,
+    tolerance_mm=None,
     moving=None,
     allowed_rad=FULL,
 ):
@@ -375,5 +382,7 @@ def replay_path(
     result = recheck(meshes, group(plan, source, j, moving), c["origin_mm"], path)
     if result["status"] == "clear":
         result["error"] = metric(c, result["pose"])
-        result["endpoint_exceeds"] = result["error"]["lower_mm"] > tolerance_mm
+        result["endpoint_exceeds"] = (
+            None if tolerance_mm is None else result["error"]["lower_mm"] > tolerance_mm
+        )
     return result

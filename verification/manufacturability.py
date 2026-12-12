@@ -4,6 +4,8 @@ Assembly meshes stay in world coordinates. The final float32 export, placement
 and optional slicer are independent checks. Unsupported profiles remain unknown.
 """
 
+import os
+
 from .manufacturing.plates import layout
 from .manufacturing.plates import orientations as orientations
 from .manufacturing.printing import print_mesh, slice_plates
@@ -44,11 +46,13 @@ def plate_checks(plates, meshes, plan, checks, partial, progress):
     printable = {n: load_volume(plates / (n + ".stl"))[0] for n in meshes}
     packed = layout(plates, printable, plan)
     checks.append(packed)
-    if (
-        packed["status"] == "pass"
-        and not partial
-        and not any(c["status"] == "fail" for c in checks)
-    ):
+    # A host-requested A1 slice is independent evidence. Keep all design,
+    # placement and provisional-bed findings in the manufacturing route.
+    ready = packed["status"] == "pass" and not any(c["status"] == "fail" for c in checks)
+    diagnostic = (os.getenv("ARTIAGENT_BAMBU_PRESET") == "a1-pla"
+                  and packed["bed_mm"] == [256, 256, 256] and packed["plates"]
+                  and not packed["unplaced_size_mm"] and not packed["missing"])
+    if not partial and (ready or diagnostic):
         stage = "slice"
         progress(stage)
         checks.extend(slice_plates(plates, [p["file"] for p in packed["plates"]]))

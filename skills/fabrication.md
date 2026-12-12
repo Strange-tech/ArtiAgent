@@ -9,8 +9,11 @@ Submit `{"design":"<complete design.py text>","plan":{...}}` with the following 
 - `assembly` lists each print once. Start with `{"part":"base"}`. Following steps specify an inward insertion direction. For a threaded step use e.g. `{"part":"screw","insert":[1,0,0],"thread":{"receiver":"bracket","origin_mm":[0,20,10],"lead_mm":2.5,"turns":6,"hand":"right"}}`. Use actual lead, handedness and sufficient withdrawal travel. Check reverse clearance. Use order to investigate alternate routes, then submit and recheck the chosen sequence.
 - `fused` maps a fixed child link to its monolithic output. Combine its actual visuals with the parent. If provided, include the local bridge asset from region_policy as extra stock and check connectivity. Omit redundant separate prints. Inspect the returned policy for the exact asset.
 - Optional `pins` lists plain pin part and axis for direct probes. Optional `print_rotation_deg` maps selectors to extrinsic XYZ bed rotations. `design` records rationale and uncertainty as text.
+- When the contract supplies `joint_use`, include `joint_operations` keyed by the exact required joint names. Each entry needs `protocol` and `operation` (a short description of the user's actions). For a threaded clamp include `fastener` with the exact printed screw selector matching its assembly thread step. Otherwise omit that field. Choose `free_motion` for free movement, `release_adjust_lock` for loosening, moving and securing, `friction_hold` for moving against persistent drag, or `positive_lock` for mechanical engagement. Preserve the source range and the requested positions. Describe how the parts take up any clearance. Leave friction, force and torque measurements to the host.
 
 Compile incrementally. Inspect report, failed parts and collisions among successful parts. Use `query` with domain build for pair, components, topology, ray, section and renderings. Check the revision before relying on results. Preserve earlier useful snapshots.
+
+For a rejected mesh, compare C2's `stock_diagnosis` in the render blocker with C1's `c1_booleans` trace. Check the original span, the largest surviving closed solid and the fraction of original material in all closed solids. Inspect the earliest suspect operation before patching a surface. Unresolved fragments or ambiguous source ownership can prevent a meaningful volume comparison. Always verify the final export independently.
 
 Check required travel, coupled trajectories and unintended play separately. Search finds lower bounds. A bound needs explicit assumptions and a successful enclosure. Keep inconclusive results unknown. Intentional removal (disassembly) and passive loss in service (retention_path or physical) have different inputs. Forced unscrewing is insufficient evidence of accidental release.
 
@@ -18,6 +21,28 @@ Run verify for the selected final recipe within the host budget. This rebuilds f
 
 ### Joint function assessment
 
+In joint-function mode, optimize two goals and stop when both are supported by the current verify and you judge the design suitable for its intended use.
+
+1. Geometric validity requires intact parts, a feasible assembly or co-print route, preserved protected geometry and full intended travel.
+2. Physical feasibility requires simulation evidence under defensible assumptions for the intended operating states. Check driven motion, retention, and the load the design must sustain. Cite the assumptions and supporting measurements in your rationale.
+
+Inspect `function_targets` on verify. A pass requires `eligible_for_pass`. Review counterexamples before deciding. Missing specimen measurements, long-term wear, real tightening force or first release alone never justify further optimization or an inconclusive decision. List them under uncertainties. Respect any actual contradictory observations and explicit task limits. Report wall sampling and strict manufacturing status separately. Never claim print readiness.
+
+For operation-aware physical constraint verification, inspect `categories.constraint_integrity.operation`. Report released travel, retention during adjustment and holding after engagement separately. A zero-preload drive can reveal a loose-state escape but cannot test the tightened state. Seating alone supplies no evidence of preload. Inspect `initial_conditions` for a conditional load-bearing example across the host grid. Explain whether the assumed force, friction and resulting margin are plausible. A favorable grid point alone does not establish feasibility.
+
+By default report off-path deviation numerically. Give the largest replayed lower bound in mm, any certified upper bound and separate endpoint overtravel in degrees or mm. Keep missing values unknown. A measurement-only witness is for replay. It carries no implicit acceptance limit and does not by itself require a revision. Only apply an off-path limit if the host explicitly specified one for the task.
+
 Judge whether the joint serves the user's stated purpose. First check that the parts can be assembled and that the required travel is reachable. Respect explicit hard limits such as keeping a lid out of a neighboring part. For approximate target angles, judge the effect of play or overtravel on normal use, end position and appearance. A small overshoot of an ordinary support can be acceptable. A nominal 90-degree lid that swings to 180 degrees and loses its stop is a functional failure. The same angle difference can matter differently for a precision indexer.
 
-Use C2's measured angles and distances. Distinguish a first threshold crossing from the end of reachable motion. If severity matters, call range_extent with the witness_id and report the last reachable angle, any collision bracket, and its path scope. Inspect every required joint and plausible alternative paths. When missing evidence could change the decision, choose inconclusive. State what would resolve it. Assess nominal function separately from print variability, loaded behavior, and the strict C2 checks. Record the decision and its evidence with assess_function after verify.
+Use C2's measured angles and distances. Distinguish a first threshold crossing from the end of reachable motion. If severity matters, call range_extent with the witness_id and report the last reachable angle, any collision bracket, and its path scope. Inspect every required joint and plausible alternative paths. Revise a repairable functional defect within budget and verify again. Choose inconclusive if essential digital evidence remains unavailable. Record your decision and evidence with assess_function after verify.
+
+### Fabrication route
+
+Each assembly step installs one build unit. For loose parts use the existing
+single-part steps. To print moving shells together, declare e.g.
+`{"part":"frame","print_with":["rotor"]}` in the assembly list and use one
+shared print pose. A later step may install this complete unit using an
+insertion direction or a reversible route. List each physical part once
+across all steps. A frozen separate-installation requirement takes precedence.
+Read `fabrication_route` after verifying. Distinguish slice evidence, actual
+first release and full travel from the agent's assessment of joint function.

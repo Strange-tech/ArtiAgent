@@ -112,6 +112,8 @@ class Cache:
                 inputs = [
                     self.work / "design.py",
                     *sorted((self.work / "inputs").glob("*.stl")),
+                    package.parent / "synthesis/_boolean_probe.py",
+                    package.parent / "synthesis/boolean_trace.py",
                 ]
                 files = [
                     (p.name, self.file_hash(p))
@@ -133,6 +135,11 @@ class Cache:
                     old.parent.parent == self.work / "runs"
                     and self.file_hash(old) == entry["sha256"]
                 ):
+                    trace = old.with_suffix(".booleans.json")
+                    if "boolean_sha256" in entry:
+                        if trace.is_symlink() or self.file_hash(trace) != entry["boolean_sha256"]:
+                            raise ValueError("Stale Boolean trace")
+                        shutil.copyfile(trace, target.with_suffix(".booleans.json"))
                     shutil.copyfile(old, target)
                     mesh, _ = loader(target)
                     self.stats["render_hits"].append(part)
@@ -147,6 +154,9 @@ class Cache:
                 "sha256": digest(target.read_bytes()),
                 "removed": removed,
             }
+            trace = target.with_suffix(".booleans.json")
+            if trace.is_file():
+                self.parts[token]["boolean_sha256"] = self.file_hash(trace)
         return mesh, removed, False
 
     def pair(self, kind, a, b, params, compute):

@@ -1,20 +1,31 @@
-# C3 · Counterexample-guided Optimization
+# C2 · 反例引导的修订
 
-假设拉杆能完成规定转动，同时还能沿轴滑出。C2 保存这条违规路径。C3 的任务是找出可以阻断它的局部修改，同时保持原件外观、装配和规定运动。
+例如，拉杆能完成规定转动，也能沿轴滑出。[验证器](../README.md) 记录滑出路径。[guidance.py](guidance.py) 汇总旧路径的回放结果和可选修改方向，[priority.py](priority.py) 比较规定行程、装配和外观。Agent 决定下一步，最终由独立验证器重新检查。
+
+`compile` 和 `verify` 可以自动返回建议。它们不会自动应用提议。统计时分别记录自动反馈、Agent 改稿和专用工具调用。
+
+## 装配受阻时由 Agent 选方案
+
+修订工具提供证据，LLM 选择改路径、改周边件、换机构或采用其他制造方案。没有固定的尝试顺序。
+[assembly_probe](assembly_probe.py) 是只读 MCP 工具。以装不进去的按钮为例，可以指定挡住它的外壳，比较保留外壳、延后装壳和按指定平面分壳时的通路，并检查按钮就位后能否合盖。工具会报告剖分后的连通块数、去料量和编辑区外的去料量，不会改模型或扩大授权。详见[装配示例](../../skills/references/assembly_strategies.md)。
+
+Agent 通过 `revise` 或 `edit_native` 实施选定方案。原件拆成多个打印件时，保留源链接归属并重建固定结构与装配顺序。C2 复验整体，合盖路径畅通和正常使用时盖板保持固定是两个独立问题。
+
+## 运动反例
 
 | 顺序 | 代码 | 作用 |
 | --- | --- | --- |
 | 1 | [counterexample.py](counterexample.py) | 从报告提取路径与目标件。`propose` 列出候选，`repair` 尝试修改并回放 |
 | 2 | [constraint_analysis.py](constraint_analysis.py) | 根据限制条件生成局部修改，包括追加到 Blender 源码的布尔操作 |
 | 3 | [region_expansion.py](region_expansion.py) 和 [directions.py](directions.py) | 当前区域不足时，依据证据、许可上限与方向提议扩区。`region_probe` 只查看，`expand_region` 才记录授权 |
-| 4 | [shape_preservation.py](shape_preservation.py) | 比较局部外形变化。采样视角和材料变化无法覆盖全部外观差异 |
-| 5 | [refinement.py](refinement.py) | `compare_design` 比较候选、检查已有指标是否退化，并按证据类型分别排序 |
+| 4 | [shape_preservation.py](../shape_preservation.py) | 比较局部外形变化。采样视角和材料变化无法覆盖全部外观差异 |
+| 5 | [ranking.py](ranking.py) | `compare_design` 比较候选、检查已有指标是否退化，并按证据类型分别排序 |
 
 Agent 可以用 `revise` 换机构、用 `edit_native` 小改代码，或通过 [grid.py](grid.py) 的 `optimize` 枚举少量数值组合。自动 `repair` 只搜索其支持的修改，外观排序需要单独调用。所有路径共用 C2 检查。用 `history` 和 `select` 回到较好的快照，最后执行 `verify`。
 
-请分别报告旧反例能否回放、是否发现新反例、哪些原有检查仍然通过。搜索下界缩小不能证明实际最大偏移缩小。对同一任务和假设，若新上界低于旧下界，才有更强的改善证据。详见[操作指南](../skills/optimization.md)。
+请分别报告旧反例能否回放、是否发现新反例、哪些原有检查仍然通过。搜索下界缩小不能证明实际最大偏移缩小。对同一任务和假设，若新上界低于旧下界，才有更强的改善证据。详见[操作指南](../../skills/refinement.md)。
 
-### C3 如何使用行程反例
+### 如何使用行程反例
 
 1. 在受限会话里调用 `compile`。两组都得到目标行程、各端位置、少量绕行探测、外观和装配反馈。完整模式还返回 `refinement`。先看 `tasks` 以及上一次仍可通过的 `prior_paths`。
 2. 沿轴越界时，`stop_candidates(joint, side, target)` 尝试在固定件上补小挡块。`sector_candidates(joint, parent, child)` 尝试在相对的端面设置凸台和弧槽。若装配是直线插入，后者还检查是否需要为凸台留出入口。两者均为有限搜索，可以返回空列表。
@@ -23,7 +34,7 @@ Agent 可以用 `revise` 换机构、用 `edit_native` 小改代码，或通过 
 
 [priority.py](priority.py) 逐关节、逐端比较。覆盖或已有装配步骤退化会触发回退建议。只有主要指标改善时，草稿选择才允许轮廓总变化、最差视角和占用体积变化分别增加 0.10、0.25 和 0.25 个百分点。超过时保留两者供审查。这是当前的选择偏好，不参与 C2 验收。壁厚筛查退化另列。轮廓计算使用七个固定方向和同一原始模型，只看静止姿态，应配合剖面人工查看细节。
 
-### C3 怎样解释刚性装配失败
+### 怎样解释刚性装配失败
 
 [装配反馈](assembly_feedback.py) 在引导模式的 `refinement.installation` 中返回建议。首先从装好状态逆向检查单件直线退出。候选方向为六个坐标方向及声明的退出方向。移走一个无阻碍零件只会减少后续障碍。若能逐件移完，反序即为候选装配顺序，仍要提交给 C2 验证。预算耗尽或接触未决时返回未知。螺纹、指定多段路径和弹性变形不在该搜索内。
 
@@ -31,8 +42,8 @@ Agent 可以用 `revise` 换机构、用 `edit_native` 小改代码，或通过 
 
 ### 螺纹件的进入方向
 
-螺丝装不进去时，先区分接近路径受阻和螺旋运动受阻。若 C2 已确认螺旋段畅通，C3 会从就位姿态反向旋出到指定圈数，在该位置测试六个坐标方向。找到通路后，`refinement.installation.access` 返回建议装配步骤。保留螺纹轴、旋向、圈数和零件不变，只替换接近路径。Agent 仍须提交修改并复验。若螺旋段本身失败或未决，改变进入方向不能解决该段。检查不涉及手指、工具空间或拧紧力矩。
+螺丝装不进去时，先区分接近路径受阻和螺旋运动受阻。若 C2 已确认螺旋段畅通，修订工具会从就位姿态反向旋出到指定圈数，在该位置测试六个坐标方向。找到通路后，`refinement.installation.access` 返回建议装配步骤。保留螺纹轴、旋向、圈数和零件不变，只替换接近路径。Agent 仍须提交修改并复验。若螺旋段本身失败或未决，改变进入方向不能解决该段。检查不涉及手指、工具空间或拧紧力矩。
 
 ### STEP 工具箱的自动局部修复
 
-[流程入口](step_refinement.py) 从 C2 取得已回放的逃逸路径。[截面和视角探针](step_probes.py) 用同一坐标和相机比较原件与候选。[原挡杆改型](stop_profile.py) 检查安装座和局部接触面，也保留[短挡肩](step_stop.py)作为备选。每个通过初筛的候选都重新导出 STEP，再由 C2 复验。[评选入口](step_review.py) 只接受通过 C2 的候选，并记录依据。见[复现命令](../examples/funcad/README.md)。
+[流程入口](step_refinement.py) 从 C2 取得已回放的逃逸路径。[截面和视角探针](step_probes.py) 用同一坐标和相机比较原件与候选。[原挡杆改型](stop_profile.py) 检查安装座和局部接触面，也保留[短挡肩](step_stop.py)作为备选。每个通过初筛的候选都重新导出 STEP，再由 C2 复验。[评选入口](step_review.py) 只接受通过 C2 的候选，并记录依据。见[复现命令](../../examples/funcad/README.md)。

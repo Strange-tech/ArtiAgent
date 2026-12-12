@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ArtiAgent · C2 运动反例</title>
+<title>ArtiAgent · C2 运动回放</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#173041;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main{max-width:1500px;margin:auto;padding:28px 3vw}h1{font-size:clamp(23px,3vw,34px);margin:4px 0 14px;letter-spacing:-.03em}h2{font-size:17px;margin:0}small,.muted{color:#536773;font-size:13px}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}button,select{font:inherit;padding:7px 12px;border:1px solid #c6d2da;background:white;color:inherit;border-radius:8px;max-width:100%}button{cursor:pointer}#play{background:#174a62;color:white;min-width:85px}#bar{flex:1;min-width:100px;accent-color:#14668e}#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px}article{border-radius:14px;overflow:hidden;background:white;border:1px solid #dae2e6;padding:16px;min-width:0}canvas{width:100%;height:100%;display:block;position:absolute;inset:0}section{position:relative;height:clamp(265px,28vw,410px);background:linear-gradient(#f9fbfc,#edf2f5);border-radius:9px;margin:12px 0;touch-action:none;cursor:grab}.stat{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}.bad{color:#b14325}.muted a,a{color:#126380}#legend span:before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--c);margin-right:5px}output{font-variant-numeric:tabular-nums}p{margin:7px 0}label{display:flex;align-items:center;gap:6px}.footer{max-width:920px;margin-top:20px}article a{overflow-wrap:anywhere}
 </style>
@@ -9,12 +9,12 @@
 <div id="legend" class="row muted"><span style="--c:#388ab2">运动件</span><span style="--c:#9daab4">固定件</span><span style="--c:#d79a31">独立运动的连接件</span><span style="--c:#a8d7c0">理想位置</span>　● 实际测点　○ 理想测点</div>
 <div class="row"><button id="play">暂停</button><input id="bar" type="range" min="0" max="1000" value="0" aria-label="路径进度"><output id="pct">0%</output><label><input type="checkbox" id="loop" checked>循环</label></div>
 <div id="grid"></div>
-<div class="footer muted"><p>拖动旋转，滚轮缩放。三列按各自路径进度同步，进度不代表物理时间。右上角放大图沿误差方向展开，两个点之间的数字为当前共同位姿误差。</p>
-<p>所有运动均从装配零位出发。终点值是搜索发现且回放确认的下界。未超过参考值仍可能有更大的偏移。理想姿态允许整圈转动或沿轴自由滑动，硬限位另行判断。</p>
+<div class="footer muted"><p>拖动旋转，滚轮缩放。各列按路径进度同步，进度不代表物理时间。右上角放大图沿误差方向展开，两个点之间的数字为当前共同位姿误差。</p>
+<p>所有运动均从装配零位出发。终点值是回放确认的偏离下界，说明至少能偏离这么远。没有全局上界时，仍可能存在偏离更大的路径。未指定限值时只报告测量结果。</p>
 <p>第二种模式还允许单个连接件被独立移动。它描述几何可行性，不能据此判断正常使用时会自行脱落。装配检查仅覆盖申报的刚性路径。没有路径时只显示可读取的零位实体。</p></div></main>
 <script>
 const DATA=/*DATA*/;
-const $=id=>document.getElementById(id),I=[1,0,0,0,0,1,0,0,0,0,1,0],vec=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),mv=(m,p)=>[0,4,8].map(i=>dot(m.slice(i,i+3),p)+m[i+3]),mul=(a,b)=>a.map((x,i)=>x*b),state={pass:'通过',fail:'失败',unknown:'未知',not_run:'未测'};
+const $=id=>document.getElementById(id),I=[1,0,0,0,0,1,0,0,0,0,1,0],vec=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),mv=(m,p)=>[0,4,8].map(i=>dot(m.slice(i,i+3),p)+m[i+3]),mul=(a,b)=>a.map((x,i)=>x*b),state={pass:'通过',fail:'失败',unknown:'未知',not_run:'未测',measured:'已测量'};
 let yaw=.64,pitch=.48,zoom=1,t=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,last=0,cards=[],dirty=true;
 function unpack(s,T){const a=atob(s),b=Uint8Array.from(a,c=>c.charCodeAt(0));return new T(b.buffer)}
 function element(tag,host,txt,cl){let e=document.createElement(tag);host.appendChild(e);if(txt!=null)e.textContent=txt;if(cl)e.className=cl;return e}
@@ -31,8 +31,14 @@ function renderer(canvas){
 function create(r){
  const a=element('article',$('grid')),options=Object.entries(r.tracks).filter(([,x])=>$('scope').value==='all'||!x.connector).sort((a,b)=>b[1].bound-a[1].bound);
  const w=options.find(([id])=>id===r.selected)?.[1]||options[0]?.[1];element('h2',a,r.method);
- element('div',a,w?w.bound.toFixed(3)+' mm':'未取得路径','stat '+(w&&w.bound>w.tol?'bad':''));
- element('div',a,w?(w.bound>w.tol?'已发现超限路径':'尚无超限证据')+' · 参考 '+w.tol+' mm':r.geometry==='pass'?'未确认可回放路径':r.geometry==='fail'?'初始几何失败':'缺少有效实体','muted');
+ const limited=Number.isFinite(w?.tol)&&!w.connector,exceeds=limited&&w.bound>w.tol;
+ element('div',a,w?w.bound.toFixed(3)+' mm':'未取得路径',exceeds?'stat bad':'stat');
+ if(w){
+  let label='回放确认的偏离下界';
+  if(limited)label+=(exceeds?' · 超出指定限值 ':' · 本路径未超出指定限值 ')+w.tol+' mm';
+  element('div',a,label,'muted');
+ }else element('div',a,r.geometry==='pass'?'未确认可回放路径':r.geometry==='fail'?'初始几何失败':'缺少有效实体','muted');
+ if(!w?.connector)element('div',a,'固定分组全局上界 '+(Number.isFinite(r.upper)?r.upper.toFixed(3)+' mm':'未知'),'muted');
  if(w){const sel=element('select',a);sel.setAttribute('aria-label',r.method+' 路径');for(const [id,x] of options){sel.add(new Option('种子 '+x.seed+' · '+(x.connector||'原分组')+' · '+x.bound.toFixed(3)+' mm',id,false,w===x))}sel.onchange=()=>{r.selected=sel.value;load()}}
  const box=element('section',a),canvas=element('canvas',box),overlay=element('canvas',box),gl=renderer(canvas);
  overlay.setAttribute('aria-label',r.method+' 实际运动与理想姿态');overlay.setAttribute('role','img');
@@ -44,7 +50,7 @@ function create(r){
   const transforms=!w?[I]:part.name===w.connector?w.frames.map(f=>f[1]):w.moving.includes(part.name)?w.frames.flatMap(f=>[f[0],f[2]]):[I];
   for(const T of transforms)for(let mask=0;mask<8;mask++)envelope.push(mv(T,l.map((v,i)=>mask&(1<<i)?h[i]:v)));
  }
- if(w){if(w.cross!=null){const n=w.near;const line='首次观测越限在第 '+Math.ceil(w.cross)+' 段'+(n?'。邻近件 '+n.parts.join(' / ')+'，间隙 '+n.gap_mm.toFixed(3)+' mm':'');element('p',a,line,'muted')}
+ if(w){if(exceeds&&w.cross!=null){const n=w.near;const line='首次观测越限在第 '+Math.ceil(w.cross)+' 段'+(n?'。邻近件 '+n.parts.join(' / ')+'，间隙 '+n.gap_mm.toFixed(3)+' mm':'');element('p',a,line,'muted')}
  element('p',a,'原路径 '+w.original+' 段，复核后展示 '+w.steps+' 段','muted');element('p',a,(w.connector?'独立件 '+w.connector:'连接件按原分组运动')+' · 种子 '+w.seed,'muted');element('a',a,'查看路径与复核记录').href=w.file}
  element('p',a,'几何 '+state[r.geometry]+'　规定扫掠 '+state[r.motion]+'　行程边界 '+state[r.range_status]+'　装配 '+state[r.assembly],'muted');
  if(r.range_reason)element('p',a,r.range_reason,'muted');
@@ -81,7 +87,7 @@ function paint(card){
  }
  if(!w){info.textContent='仅显示零位';return}
  const actual=xy(f[4]),ideal=xy(f[5]);
- function mark(a,b){g.strokeStyle='#a43b20';g.lineWidth=2;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();for(let [p,color] of [[b,'#fff'],[a,'#c84e2e']]){g.beginPath();g.arc(...p,4.6,0,2*Math.PI);g.fillStyle=color;g.fill();g.stroke()}}
+ function mark(a,b){g.strokeStyle='#174a62';g.lineWidth=2;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();for(let [p,color] of [[b,'#fff'],[a,'#126380']]){g.beginPath();g.arc(...p,4.6,0,2*Math.PI);g.fillStyle=color;g.fill();g.stroke()}}
  mark(actual,ideal);
  g.fillStyle='#ffffffed';g.fillRect(W-145,9,136,65);g.fillStyle='#163342';g.font='13px -apple-system,sans-serif';g.textAlign='center';g.fillText(f[3].toFixed(3)+' mm',W-77,32);
  const l=Math.min(52,52*f[3]/Math.max(.05,w.bound));mark([W-77+l,53],[W-77-l,53]);

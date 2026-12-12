@@ -77,7 +77,7 @@ def physical(
     source,
     joint,
     landmarks_mm,
-    tolerance_mm,
+    tolerance_mm=None,
     moving=None,
     required_rad=None,
     allowed_rad=FULL,
@@ -172,6 +172,8 @@ def physical(
         if lower["status"] == "fail"
         else upper["status"]
     )
+    if tolerance_mm is None and not inconsistent and (lower.get("witness") or U is not None):
+        play = "measured"
     auto = connectors is None
     connectors = connectors_for(plan, joint, source) if auto else connectors
     if not isinstance(connectors, list) or len(release_fractions) > 8:
@@ -211,7 +213,7 @@ def physical(
     return dict(
         stage="physical",
         joint=joint,
-        status=combined([cov["status"], system_play, keep]),
+        status=combined([cov["status"], keep] + ([] if system_play == "measured" else [system_play])),
         coverage=cov,
         search=lower,
         enclosure_spec=enclosure,

@@ -14,6 +14,7 @@ TYPED_TOOLS = (
     "components",
     "fit",
     "bearing",
+    "assembly_probe",
 )
 MCP_TOOLS = ("manual", "generation", *TYPED_TOOLS)
 
@@ -54,6 +55,24 @@ def register(app, run):
     def joint_analysis(joint: Name):
         """Read the C1 evidence and candidate dimensions for a named source joint in a fabrication session. Screen proposals with C2."""
         return run("joint_analysis", {"joint": joint})
+
+    @app.tool()
+    def assembly_probe(
+        part: Name,
+        obstacle: Name,
+        insert: Vector | None = None,
+        close_insert: Vector | None = None,
+        point_mm: Vector | None = None,
+        normal: Vector | None = None,
+        gap_mm: Positive | None = None,
+    ):
+        """Read-only C2 refinement probe. Compare access with and without an earlier loose print.
+        Optionally supply point_mm, normal toward the cover and gap_mm together
+        for a planar split. Test closing after seating the part. Vectors insert
+        and close_insert point inward in world XYZ. No edits or approval."""
+        args = dict(part=part, obstacle=obstacle, insert=insert, close_insert=close_insert,
+                    point_mm=point_mm, normal=normal, gap_mm=gap_mm)
+        return run("assembly_probe", {k: v for k, v in args.items() if v is not None})
 
     @app.tool()
     def local_geometry(joint: Name, radius_mm: Positive = 10, radial: Radial = None):

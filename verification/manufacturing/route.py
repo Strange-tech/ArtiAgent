@@ -1,0 +1,126 @@
+"""Build units share one rigid bed transform; their members remain independent C2 solids."""
+from itertools import combinations
+import hashlib
+import json
+from pathlib import Path
+import os
+
+import numpy as np
+import trimesh
+
+from ..geometry import pair
+from ..solids import solid
+from ..incremental import key
+
+
+def groups(plan):
+    """The assembly step names the printed unit by its first member."""
+    steps = plan.get("assembly", [])
+    result = {}
+    for step in steps:
+        if "print_with" not in step:
+            continue
+        extra = step["print_with"]
+        if not isinstance(extra, list) or not extra or not all(isinstance(n, str) for n in extra):
+            raise ValueError("print_with requires a nonempty list of part names")
+        result[step["part"]] = [step["part"], *extra]
+    if result:
+        names = [n for s in steps for n in [s["part"], *s.get("print_with", [])]]
+        if sorted(names) != sorted(plan["parts"]):
+            raise ValueError("Assembly units must cover every physical part exactly once")
+        if plan.get("separate_installation_required", False):
+            raise ValueError("Frozen process requires separate installation")
+    return result
+
+
+def print_units(meshes, plan):
+    co = groups(plan)
+    if not co:
+        return meshes, plan
+    rotations = plan.get("print_rotation_deg", {})
+    if rotations.keys() - plan["parts"].keys():
+        raise ValueError("Unknown part in print_rotation_deg")
+    units = {}
+    poses = {}
+    for step in plan["assembly"]:
+        name = step["part"]
+        members = co.get(name, [name])
+        specified = [rotations[n] for n in members if n in rotations]
+        if specified:
+            if any(not np.array_equal(a, specified[0]) for a in specified):
+                raise ValueError("Co-printed parts need one shared print rotation")
+            poses[name] = specified[0]
+        if all(n in meshes for n in members):
+            units[name] = meshes[name] if len(members) == 1 else trimesh.util.concatenate([meshes[n] for n in members])
+    unit_plan = dict(plan, parts={s["part"]: plan["parts"][s["part"]] for s in plan["assembly"]},
+                     print_rotation_deg=poses, unit_members=co)
+    return units, unit_plan
+
+
+def clearance_rows(meshes, plan):
+    rows = []
+    for name, members in groups(plan).items():
+        if any(n not in meshes for n in members):
+            rows.append(dict(stage="co_print_gap", part=name, status="unknown", reason="Incomplete unit"))
+            continue
+        solids = {n: solid(meshes[n]) for n in members}
+        limit = plan.get("print_in_place_gap_mm")
+        if limit is not None and (type(limit) not in (int, float) or not np.isfinite(limit) or limit <= 0):
+            raise ValueError("print_in_place_gap_mm must be finite and positive")
+        for a, b in combinations(members, 2):
+            measurement = pair(solids[a], solids[b])
+            gap = measurement.get("surface_gap_mm", 0)
+            state = "fail" if gap <= 0 or (limit is not None and gap < limit) else "unknown" if limit is None else "pass"
+            rows.append(dict(stage="co_print_gap", part=name, parts=[a,b], status=state,
+                             required_mm=limit, **measurement))
+    return rows
+
+
+def combine(rows):
+    states = [r["status"] for r in rows]
+    if "fail" in states:
+        return "fail"
+    return "pass" if states and all(s in ("pass","not_applicable") for s in states) else "unknown"
+
+
+def route_evidence(report, plan, source):
+    checks = report["checks"]
+    co = groups(plan)
+    mode = "sequential" if not co else "print_in_place" if len(plan["assembly"]) == 1 else "hybrid"
+    stages = ["geometry", "print_export", "plate_layout", "slice", "assembly", "build_volume", "wall_samples"]
+    gates = {s: combine([r for r in checks if r["stage"] == s]) for s in stages}
+    if report.get("missing_parts"):
+        gates["inventory"] = "fail"
+    result = dict(stage="fabrication_route", mode=mode, gates=gates, units=co,
+                  scope="Nominal geometric assembly and sliced manufacture. Co-prints additionally require an observed release and travel test.")
+    if co:
+        gates["co_print_gap"] = combine([r for r in checks if r["stage"] == "co_print_gap"])
+        moving = [j["name"] for j in source["joints"] if j["type"] != "fixed"]
+        motion = {r["joint"]:r["coverage"] for r in checks if r["stage"] == "motion_range"}
+        gates["intended_travel"] = combine([dict(status=motion.get(j,"unknown")) for j in moving]) if moving else "pass"
+        gates["first_release"] = "unknown"
+        slices = [r for r in checks if r["stage"] == "slice"]
+        if gates["slice"] == "pass" and all(r.get("toolpath_sha256") for r in slices):
+            out = Path(report["directory"])
+            signature = key(dict(source=source, units=co, assembly=plan["assembly"],
+                                 meshes={n:hashlib.sha256((out/(n+".stl")).read_bytes()).hexdigest() for n in plan["parts"]},
+                                 toolpaths=[r["toolpath_sha256"] for r in slices],
+                                 process=plan.get("process")))
+            result["trial_key"] = signature
+            # Set by the host, outside the editable recipe and candidate tree.
+            registry = os.getenv("ARTIAGENT_PRINT_TRIALS_JSON")
+            if registry:
+                try:
+                    trial = json.loads(Path(registry).read_text()).get(signature, {})
+                    observations = [trial.get(k) for k in ("support_removed","first_release","full_travel")]
+                    if isinstance(trial.get("specimen_id"),str) and trial["specimen_id"].strip():
+                        if any(v is False for v in observations):
+                            gates["first_release"] = "fail"
+                        elif all(v is True for v in observations):
+                            gates["first_release"] = "pass"
+                        result["specimen_id"] = trial["specimen_id"]
+                except (OSError, ValueError, AttributeError) as exc:
+                    result["trial_error"] = str(exc)
+    result["status"] = combine([dict(status=v) for v in gates.values()])
+    result["unresolved"] = [s for s,v in gates.items() if v != "pass"]
+    return result

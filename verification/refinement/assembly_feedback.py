@@ -261,6 +261,11 @@ def diagnose(report, meshes, plan):
     steps = plan.get("assembly", [])
     if not steps or any("part" not in s for s in steps):
         return dict(scope=scope, state="unsupported_path")
+    if any("print_with" in s for s in steps):
+        return dict(
+            state="unknown",
+            scope="Loose-part order search cannot separate co-printed units. Replay complete units.",
+        )
     bodies = {n: solid(m) for n, m in meshes.items()}
     if any("thread" in s or "route" in s for s in steps):
         return dict(

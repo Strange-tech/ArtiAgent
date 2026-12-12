@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .solids import load_volume
 from .compiler import export_plates
+from .manufacturing.route import print_units
 from .manufacturing.plates import layout, orientations
 from modeling.export import save
 
@@ -25,6 +26,9 @@ def repack(run, *, bed=None, automatic=False, provisional=False, output=None):
         plan["bed_provisional"] = True
     if automatic:
         plan["print_rotation_deg"] = {}
+    original_plan = plan.copy()
+    meshes, plan = print_units(meshes, plan)
+    names = list(meshes)
     plan["print_rotation_deg"] = orientations(meshes, plan)
     parent = Path(output).resolve() if output else run
     parent.mkdir(parents=True, exist_ok=True)
@@ -41,7 +45,11 @@ def repack(run, *, bed=None, automatic=False, provisional=False, output=None):
         "checks": checks + [placed],
     }
     save(out / "report.json", summary)
-    save(out / "plan.json", plan)
+    original_plan["print_rotation_deg"] = {
+        member: angle for n, angle in plan["print_rotation_deg"].items()
+        for member in plan.get("unit_members", {}).get(n, [n])
+    }
+    save(out / "plan.json", original_plan)
     return summary
 
 

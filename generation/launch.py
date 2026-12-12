@@ -18,9 +18,16 @@ def command(root, anchor, directory, prompt, image=None):
             "BLENDER_BIN",
             "ARTIAGENT_MUJOCO_PYTHON",
             "BAMBU_STUDIO_BIN",
+            "ARTIAGENT_BAMBU_PRESET",
+            "ARTIAGENT_FREE_DYNAMICS",
+            "ARTIAGENT_DYNAMICS_CYCLES",
+            "ARTIAGENT_ROBUSTNESS",
+            "ARTIAGENT_LOADED_HOLD",
             "BAMBU_MACHINE_JSON",
             "BAMBU_PROCESS_JSON",
             "BAMBU_FILAMENT_JSON",
+            "ARTIAGENT_PRINT_TRIALS_JSON",
+            "ARTIAGENT_SKIP_SLICING",
         )
         if k in os.environ
     }
@@ -101,18 +108,24 @@ def has_new_actions(root, before):
     return False
 
 
-def launch(root, anchor, prompt, image=None, *, acceptance="fabrication"):
+def launch(root, anchor, prompt, image=None, *, acceptance=None):
     m = read(root / "manifest.json")
     if key(m) != anchor or tree(root / "seed") != m["seed"] or code() != m["sdk"]:
         raise ValueError("Frozen inputs or SDK changed")
     before = audit(root)
+    if acceptance is None:
+        acceptance = "joint-function" if m["mode"] == "fabrication" else "fabrication"
     if acceptance == "joint-function":
         if m["mode"] != "fabrication":
             raise ValueError("Joint-function acceptance requires a fabrication session")
         prompt += ("\nJudge the stated use under the Joint function assessment rubric in the fabrication manual. "
                    "Use functional_measurements and range_extent as needed during refinement. After final verify "
                    "call assess_function with its report_sha256, decision, rationale, and uncertainties. "
-                   "You decide functional acceptance. Report strict C2 results separately.")
+                   "Optimize geometric validity and physical feasibility under stated operating assumptions. "
+                   "Inspect function_targets and counterexamples. Stop with pass when both goals have "
+                   "support and the use is satisfied. Cite assumptions and evidence. Missing physical "
+                   "tests alone never require a revision or an inconclusive verdict. Report strict C2, "
+                   "manufacturing risks and real-world validation separately. Never claim print readiness.")
     with tempfile.TemporaryDirectory(prefix="artiagent-client-") as folder:
         fd, name = tempfile.mkstemp(prefix="codex-", suffix=".jsonl", dir=root)
         os.close(fd)
@@ -163,6 +176,7 @@ def launch(root, anchor, prompt, image=None, *, acceptance="fabrication"):
                 start = next((i+1 for i,e in enumerate(events) if e["hash"] == before), 0)
                 fresh = any(e["op"] == "assess_function" and "result" in e for e in events[start:])
                 verdict = evidence.get("functional_assessment", {}).get("decision") if fresh else None
-                status = 0 if verdict == "pass" else 2
+                targets = evidence.get("function_targets", {})
+                status = 0 if verdict == "pass" and targets.get("eligible_for_pass") else 2
         evidence["acceptance"] = acceptance
         return dict(exit_code=status, events=str(log), evidence=evidence)

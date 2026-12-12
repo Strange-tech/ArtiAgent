@@ -53,7 +53,7 @@ class StepRangeTests(unittest.TestCase):
         from types import SimpleNamespace
         from verification.step_motion import bounds
         from verification.step_preservation import preservation
-        from optimization.stop_profile import round_bar
+        from verification.refinement.stop_profile import round_bar
 
         bar=cq.Solid.makeCylinder(5,20,(-10,0,0),(1,0,0))
         wall=cq.Solid.makeBox(3,12,12,(-10,-6,-6))
@@ -75,8 +75,8 @@ class StepRangeTests(unittest.TestCase):
 
     def test_camera_probes_preserve_analytic_cylinder_geometry(self):
         from types import SimpleNamespace
-        from optimization.step_probes import meshes
-        from optimization.stop_profile import round_bar
+        from verification.refinement.step_probes import meshes
+        from verification.refinement.stop_profile import round_bar
         from verification.step_motion import bounds
         bar=cq.Solid.makeCylinder(5,24,(50,-82,121),(1,0,0))
         before=bounds(bar)
