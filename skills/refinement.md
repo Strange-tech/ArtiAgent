@@ -39,3 +39,11 @@ Use generation(action="locate_witness", arguments={"witness_id":"..."}) for the 
 On the originating geometry edit_native accepts witness_id alongside replace and an optional plan. This records which counterexample motivated a native Blender edit.
 
 Independent search can return two scopes. A fixed_group witness moves the child subtree with its assigned hardware. A free_hardware witness also moves one named connector independently. Keep the latter as a diagnostic unless you can establish an operating cause. Both paths can be replayed by ID. A finite search with no violation supplies no upper bound.
+
+Keep the original mechanism when the only request is `measure_coupons_keep_design`.
+Respect the evidence class of each diagnostic. If the host must supply a
+matching profile or specimen measurements, identify the missing data. Preserve
+the digital result and any independent geometry issues in the same report.
+Revisit assembly strategy or geometry for specific geometric, process or
+operating conflicts. A new mechanism must retain target travel, appearance and
+a supported assembly route.

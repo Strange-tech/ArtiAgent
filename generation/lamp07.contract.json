@@ -45,6 +45,8 @@
       "external_hardware": [],
       "printer": "Bambu Lab A1",
       "nozzle_mm": 0.4,
+      "layer_height_mm": 0.2,
+      "bed_type": "Textured PEI Plate",
       "profile": "0.20mm Standard @BBL A1"
     }
   },

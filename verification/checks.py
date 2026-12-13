@@ -31,7 +31,8 @@ def inspect(meshes, plan, source, *, partial=False, cache=None, progress=None,
             progress("print_screening")
         return checks + print_checks(meshes, plan)
 
-    motions = check_motion(meshes, owners, source, solids, distances, progress=progress)
+    motions = check_motion(meshes, owners, source, solids, distances, progress=progress,
+                           joint_stages=plan.get("joint_stages"))
     checks.extend(motions)
     geometry = next(c["status"] for c in checks if c["stage"] == "geometry")
     checks.extend(evaluate_ranges(meshes, owners, source, solids, distances, motions,

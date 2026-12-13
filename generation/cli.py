@@ -45,6 +45,7 @@ def summarize(report, verified):
         physical_simulation=report.get("physical_simulation", {"status": "unknown"}),
         automatic_checks=verdict,
         independent_c2=report.get("independent_c2"),
+        joint_protocols=report.get("joint_protocols"),
         fabrication_route=report.get("fabrication_route", {"status":"unknown", "reason":"Incomplete build"}),
         scope="Declared automatic checks only. Review unknowns and physical tests separately.",
         cache=report.get("cache"),
@@ -93,6 +94,25 @@ def calculate(op, data):
 
 
 def run(args):
+    if args.command == "c2-dof":
+        from verification.dof import inspect_build
+        result = inspect_build(args.build, subdivisions=args.subdivisions)
+        emit(result)
+        return 1 if result["status"] == "fail" else 0 if result["status"] == "pass" else 2
+    if args.command == "joint-catalog":
+        from verification.joint_protocols import describe
+        emit(describe(args.family))
+        return 0
+    if args.command == "joint-build":
+        from modeling.joint_assets import export_template
+        result = export_template(args.family, payload(args.options), args.output)
+        emit(result)
+        return 1 if result["c2"]["status"] == "fail" else 0
+    if args.command == "clearance-coupons":
+        from verification.manufacturing.coupons import generate
+        result = generate(args.output, slice_a1=args.slice_a1)
+        emit(result)
+        return 0 if all(c["status"]=="pass" for c in result["checks"]) else 2
     if args.command == "c2-evaluate":
         from verification.external import evaluate
         result = evaluate(args.build, args.output, slicing=args.slice_a1,
@@ -100,8 +120,14 @@ def run(args):
                           cycles=args.cycles, bidirectional=args.bidirectional,
                           robustness=args.robustness, inversion=args.inversion, operation=args.operation,
                           holding=args.holding, tolerance=args.tolerance, loaded_hold=args.loaded_hold,
-                          offsets_mm=args.offsets_mm)
+                          offsets_mm=args.offsets_mm, joint_protocols=args.joint_protocols)
         emit(result)
+        if args.joint_protocols:
+            state = result["joint_protocols"]["status"]
+            if state == "fail":
+                return 1
+            if state != "conditional":
+                return 2
         if result.get("slice", {}).get("status") == "fail":
             return 1
         if result.get("slice", {}).get("status", "pass") != "pass":
@@ -260,7 +286,7 @@ def run(args):
                 ROOT / "data/cache/record_materialization" / args.source / "model.urdf"
             )
         work = args.work.resolve()
-        meta = prepare(path, work)
+        meta = prepare(path, work, motion_spec=args.motion_spec)
         emit(
             dict(
                 work=str(work),
@@ -345,11 +371,24 @@ def run(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+    a = sub.add_parser("c2-dof", help="Inspect motion coordinates of the actual part meshes")
+    a.add_argument("build", type=Path)
+    a.add_argument("--subdivisions", type=int, default=2)
+    a = sub.add_parser("joint-catalog", help="List joint templates, roles and evidence requirements")
+    a.add_argument("family", nargs="?")
+    a = sub.add_parser("joint-build", help="Export and screen a local joint template in mm")
+    a.add_argument("family")
+    a.add_argument("--options", default="{}", help="JSON drawing inputs")
+    a.add_argument("--output", required=True, type=Path)
+    a = sub.add_parser("clearance-coupons", help="Prepare a radial and bridge gap test plate")
+    a.add_argument("--output", required=True, type=Path)
+    a.add_argument("--slice-a1", action="store_true")
     a = sub.add_parser("c2-evaluate", help="Independent physical checks of a saved build",
                        epilog="Robustness checks are measurements. Completion does not certify printability.")
     a.add_argument("build", type=Path)
     a.add_argument("--output", type=Path, required=True)
     a.add_argument("--slice-a1", action="store_true")
+    a.add_argument("--joint-protocols", action="store_true", help="Recheck role geometry and bound observations")
     a.add_argument("--dynamics", action="store_true")
     a.add_argument("--inversion", action="store_true", help="Free-body retention under gravity reorientation")
     a.add_argument("--holding", action="store_true", help="Drift with and without a sustained load")
@@ -389,6 +428,7 @@ def main(argv=None):
         "prepare", help="Prepare a record ID or mesh URDF for joint design"
     )
     a.add_argument("source")
+    a.add_argument("--motion-spec", type=Path, help="Joint-local multi-axis ranges in radians and mm")
     a.add_argument("--work", type=Path, required=True)
     a = sub.add_parser(
         "synthesize",

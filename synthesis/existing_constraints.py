@@ -12,6 +12,7 @@ from trimesh.transformations import rotation_matrix, translation_matrix
 from verification.solids import SurfaceDistances, path_check
 
 from .local_geometry import checked, length
+from .dof import MULTI, screen_chart
 
 
 def partition(data):
@@ -47,6 +48,8 @@ def probe(data, *, translation_mm=1, rotation_deg=3):
     angle = length(rotation_deg, "rotation_deg")
     if angle > 180:
         raise ValueError("Use rotation_deg <= 180 for a local probe")
+    if data.joint["type"] in MULTI:
+        return screen_chart(data, translation_mm=shift, rotation_deg=angle)
     moving, stationary = partition(data)
     out = dict(
         **data.metadata(),

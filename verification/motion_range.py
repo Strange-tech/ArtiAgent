@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 
 from .contract import data, validate
+from synthesis.dof import MULTI, validate_chart
 
 
 def policies(source, overrides=None):
@@ -16,6 +17,13 @@ def policies(source, overrides=None):
     result = {}
     for name, j in joints.items():
         kind = j["type"]
+        if kind in MULTI:
+            validate_chart(j)
+            item = overrides.get(name, {})
+            if not isinstance(item, dict) or item.get("range", {}) not in ({}, {"mode": "multi_dof"}):
+                raise ValueError(f"Single-axis range overrides do not apply to {name}")
+            result[name] = dict(mode="multi_dof", tolerance=None, coordinate_units=j["coordinate_units"])
+            continue
         if kind not in ("continuous", "revolute", "prismatic"):
             raise ValueError(f"Unsupported joint type {kind}")
         limits = j["limits"]
@@ -79,7 +87,7 @@ def host_policies(work, source):
 def unavailable(source, rules, reason):
     return [dict(stage="motion_range", joint=j["name"], status="unknown",
                  nominal_status="unknown", coverage="unknown", required=j["limits"],
-                 unit="mm" if j["type"] == "prismatic" else "rad",
+                 unit="mixed" if j["type"] in MULTI else "mm" if j["type"] == "prismatic" else "rad",
                  **rules[j["name"]], lower=None, upper=None, full_turn=False,
                  escape=None, reason=reason)
             for j in source["joints"] if j["type"] != "fixed"]
@@ -120,7 +128,11 @@ def evaluate_ranges(meshes, owners, source, bodies, distances, motions, rules, *
         return unavailable(source, rules, "Missing or invalid rest geometry")
     if progress:
         progress("motion_range/coverage_and_endpoints")
-    rows = check_range(meshes, owners, source, bodies, distances, motions, rules, refine=full)
+    # Retain every tree edge so downstream links follow scalar ancestors correctly.
+    multi = [j for j in source["joints"] if j["type"] in MULTI]
+    scalar = (dict(source, joints=[dict(j, type="fixed") if j["type"] in MULTI else j
+                                   for j in source["joints"]]) if multi else source)
+    rows = check_range(meshes, owners, scalar, bodies, distances, motions, rules, refine=full)
     joints = {j["name"]: j for j in source["joints"]}
     for row in rows:
         name = row["joint"]
@@ -138,6 +150,23 @@ def evaluate_ranges(meshes, owners, source, bodies, distances, motions, rules, *
                         "An axial bracket does not exclude coupled escape. No loads or print variation.")
         row["nominal_reason"] = row.get("reason")
         row["reason"] = describe(row)
+    if multi:
+        measured = {r["joint"]: r for r in motions or [] if isinstance(r, dict)
+                    and r.get("stage") == "motion" and "joint" in r}
+        for j in multi:
+            evidence = measured.get(j["name"], {})
+            coverage = evidence.get("status", "unknown")
+            # Nominal coverage and physical containment are separate statements.
+            rows.append(dict(
+                stage="motion_range", joint=j["name"], required=j["limits"], unit="mixed",
+                **rules[j["name"]], nominal_status=coverage, coverage=coverage, lower=None,
+                upper=None, full_turn=False, escape=None, axes=j["axes"],
+                status="fail" if coverage == "fail" else "unknown",
+                reason=f"Required coordinate box: {coverage}. Off-domain travel untested.",
+                scope="Rigid nominal coordinates only. No passive confinement evidence.",
+            ))
+        order = {k: i for i, k in enumerate(joints)}
+        rows.sort(key=lambda r: order[r["joint"]])
     return rows
 
 

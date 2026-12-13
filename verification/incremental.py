@@ -84,6 +84,8 @@ class Cache:
                     "geometry.py",
                     "routes.py",
                     "motion_coverage.py",
+                    "dof.py",
+                    "../synthesis/dof.py",
                     "motion_range.py",
                     "range_axis.py",
                     "range_escape.py",
@@ -119,7 +121,10 @@ class Cache:
                     (p.name, self.file_hash(p))
                     for p in [*inputs, *sorted(package.glob("*.py"))]
                 ]
-                self.model_key = key([self.engine, self.file_hash(executable()), files])
+                protocols = read_index(self.work / "plan.json").get("joint_protocols")
+                if protocols:
+                    files.append(("joint_catalog", self.file_hash(package.parent / "synthesis/joint_catalog.py")))
+                self.model_key = key([self.engine, self.file_hash(executable()), files, protocols])
             return key([self.model_key, part])
         except (OSError, ValueError):
             return None

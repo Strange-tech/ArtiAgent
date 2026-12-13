@@ -147,6 +147,9 @@ def optional_stops(joint, missing, sites):
 
 
 def rank(joint, missing, sites, gap_interval):
+    if joint["type"] not in ("revolute", "continuous", "prismatic"):
+        return dict(state="unknown", candidates=[], verified=False,
+                    reason="Scalar bearing ranking is unavailable for multi-axis motion. See joint_analysis.")
     lo, hi = map(float, gap_interval)
     ids = {p for need in missing.get("needs", []) for p in need["evidence"]}
     poses = {

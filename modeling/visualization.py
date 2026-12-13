@@ -9,13 +9,28 @@ import numpy as np
 
 def html(meshes, plan, source):
     from verification.explore import chains
+    from verification.dof import scalar_factors, validate_stages
 
     paths = chains(source)
+    validate_stages(plan, source)
+    stages = plan.get("joint_stages", {})
+    used = {j["name"] for j in source["joints"]}
+    controls = {}
+    for j in source["joints"]:
+        factors = scalar_factors(j)
+        if len(factors) > 1:
+            for i, axis in enumerate(factors, 1):
+                label = f"{j['name']} [{i}]"
+                while label in used:
+                    label += "*"
+                used.add(label)
+                axis["name"] = label
+        controls[j["name"]] = factors
     vertices = np.vstack([m.bounds for m in meshes.values()])
     payload = dict(
         center=((vertices.min(0) + vertices.max(0)) / 2).tolist(),
         radius=max(1.0, float(np.linalg.norm(np.ptp(vertices, axis=0)) * 0.58)),
-        joints=source["joints"],
+        joints=[v for axes in controls.values() for v in axes],
         parts=[],
     )
     for name, m in meshes.items():
@@ -25,7 +40,8 @@ def html(meshes, plan, source):
         payload["parts"].append(
             dict(
                 name=name,
-                chain=paths[plan["parts"][name]],
+                chain=[v for j in paths[plan["parts"][name]]
+                       for v in controls[j["name"]][:stages.get(j["name"], {}).get(name)]],
                 data=base64.b64encode(buf.astype("<f4").tobytes()).decode(),
             )
         )

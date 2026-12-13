@@ -1,4 +1,4 @@
-"""Check a prescribed single joint sweep with other joints at rest."""
+"""Check prescribed single- and multi-coordinate sweeps, one joint at a time."""
 
 import numpy as np
 import trimesh
@@ -6,10 +6,14 @@ import trimesh
 from .finite_motion.coverage import coverage as coverage
 from .solids import path_check, unit
 from .finite_motion.search import group
+from .dof import MULTI, check_joint, validate_stages
 
 
-def check_motion(meshes, owners, source, solids, distances, *, progress=None):
+def check_motion(meshes, owners, source, solids, distances, *, progress=None, subdivisions=2,
+                 joint_stages=None):
     checks = []
+    if joint_stages is not None:
+        validate_stages(dict(parts=owners, joint_stages=joint_stages), source)
 
     def add(stage, status, **details):
         checks.append(dict(stage=stage, status=status, **details))
@@ -20,6 +24,12 @@ def check_motion(meshes, owners, source, solids, distances, *, progress=None):
             continue
         if progress:
             progress("motion/" + j["name"])
+        if j["type"] in MULTI:
+            checks.append(check_joint(meshes, owners, source, solids, distances, j,
+                                      subdivisions=subdivisions, stages=(joint_stages or {}).get(j["name"])))
+            continue
+        if j["type"] not in ("revolute", "continuous", "prismatic"):
+            raise ValueError(f"Unsupported joint type {j['type']}")
         # Imported joints need not be listed in parent-first order.
         moving = group({"parts": owners}, source, j, None)
         axis, pivot = unit(j["axis"]), np.asarray(j["origin_mm"])

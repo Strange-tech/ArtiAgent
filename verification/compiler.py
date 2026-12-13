@@ -38,7 +38,7 @@ def checks_status(checks):
     return "incomplete"
 
 
-def compile_design(work, *, full=False):
+def compile_design(work, *, full=False, archived_build=None):
     work = Path(work).resolve()
     runs = work / "runs"
     runs.mkdir(parents=True, exist_ok=True)
@@ -105,7 +105,18 @@ def compile_design(work, *, full=False):
             progress(stage)
             start = time.monotonic()
             try:
-                mesh, removed, reused = cache.render(part, renderer, load_volume)
+                if archived_build is None:
+                    mesh, removed, reused = cache.render(part, renderer, load_volume)
+                else:
+                    # Host-only replay. No user code executes and no old checks are reused.
+                    import shutil
+                    src = Path(archived_build) / (part + ".stl")
+                    if not full or src.is_symlink() or not src.is_file():
+                        raise ValueError("Expected a frozen full-build solid")
+                    shutil.copyfile(src, out / src.name)
+                    mesh, removed = load_volume(out / src.name)
+                    reused = True
+                    report["replayed_stls"] = str(archived_build)
             except Exception as exc:  # noqa: BLE001 - preserve independent part diagnostics
                 failure = {
                     "stage": stage,
@@ -298,6 +309,19 @@ def compile_design(work, *, full=False):
                         reason=f"Cannot resolve independent hardware inventory: {exc}",
                     )
                 report["checks"].append(row)
+        if plan.get("joint_protocols"):
+            from .joint_protocols import evaluate as evaluate_protocols
+            stage = "joint_protocols"
+            progress(stage)
+            try:
+                protocols = evaluate_protocols(meshes, plan, source, contract)
+            except (KeyError, ValueError, TypeError, RuntimeError, IndexError, ArithmeticError) as exc:
+                protocols = dict(status="unknown", reason=str(exc), digital_blockers=["joint_protocols"],
+                                 specimen_pending=[], joints={})
+            report[stage] = protocols
+            report["checks"].append(dict(stage=stage, status="fail" if protocols["status"] == "fail" else "unknown",
+                                         reason=protocols.get("reason", "Review local geometry and specimen evidence"),
+                                         digital_blockers=protocols["digital_blockers"]))
         if contract.get("joint_use") or plan.get("joint_operations"):
             from .external import _measure
             from .physics.operation import evaluate_operations
@@ -315,7 +339,7 @@ def compile_design(work, *, full=False):
                                  if j["joint"] == name), {})
                     report["checks"].append(dict(
                         stage="angle_holding", joint=name,
-                        status="fail" if item.get("status") == "blocked" else "unknown",
+                        status={"blocked":"fail", "supported":"pass"}.get(item.get("status"), "unknown"),
                         reason=item.get("reason", report["operation"].get("reason", "Missing evidence")),
                     ))
         if full and os.getenv("ARTIAGENT_LOADED_HOLD") == "1" and "operation" in report:
@@ -346,6 +370,14 @@ def compile_design(work, *, full=False):
                 missing=report.get("missing_parts", []), compact=True,
             ))
         report["fabrication_route"] = route_evidence(report, plan, source)
+        process = report["fabrication_route"].get("clearance_evidence", {})
+        if process.get("process_limit") == "coupon_screen":
+            for row in report["checks"]:
+                if row["stage"] == "co_print_gap":
+                    row["required_mm"] = process["required_mm"]
+                    row["calibration_sha256"] = process["calibration_sha256"]
+                    if row["status"] != "fail":
+                        row["status"] = ("pass" if row["surface_gap_mm"] >= row["required_mm"] else "fail")
         report["checks"].append(report["fabrication_route"])
         report["status"] = checks_status(report["checks"])
     except Exception as exc:  # noqa: BLE001 - emit a failure report at the compiler boundary

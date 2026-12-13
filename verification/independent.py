@@ -60,7 +60,7 @@ def preflight_digest():
         "routes",
         "thread_motion",
         "connector_retention",
-        "motion_coverage",
+        "motion_coverage", "dof", "../synthesis/dof",
         "motion_range", "range_axis", "range_escape", "independent",
         "solids",
         "contract",
@@ -115,7 +115,8 @@ def preflight(b, frozen, *, ranges_only=False):
             x["status"] for x in assembly if x["stage"] == "assembly"
         )
     if not partial:
-        motions = check_motion(meshes, owners, source, bodies, distances)
+        motions = check_motion(meshes, owners, source, bodies, distances,
+                               joint_stages=plan.get("joint_stages"))
         checks.extend(motions)
         out["motion"] = {x["joint"]: x["status"] for x in motions if "joint" in x}
         for t in ([] if ranges_only else frozen["targets"]):
@@ -161,6 +162,9 @@ def contexts(b, frozen, base):
         if base["geometry"] != "pass":
             r["reason"] = "missing_or_invalid_rest_geometry"
             continue
+        if t.get("range", {}).get("mode") == "multi_dof":
+            r["reason"] = "Multi-coordinate nominal sweep only. Passive play and retention untested."
+            continue
         inv = inventory(meshes, plan, src, j)
         r.update(inventory=inv, retention=inv["retention"]["status"])
         support_row = base["support"][j]
@@ -199,7 +203,7 @@ def engine_digest():
             "inventory.py",
             "solids.py",
             "geometry.py",
-            "motion_coverage.py",
+            "motion_coverage.py", "dof.py", "../synthesis/dof.py",
             "motion_range.py", "range_axis.py", "range_escape.py", "independent.py",
             "material.py",
             "assemblability.py",

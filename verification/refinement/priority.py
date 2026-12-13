@@ -138,6 +138,19 @@ def motion_key(report):
 def score(report):
     from ..manufacturing.route import report_view
     checks = report_view(report).get("checks", [])
+    route = report.get("fabrication_route", {})
+    # Avoid biasing selection toward a mechanism with fewer specimen-only rows.
+    def measured(r):
+        if r["status"] != "unknown":
+            return True
+        if r["stage"] == "fabrication_route" and route.get("digital_status") == "pass":
+            return False
+        if r["stage"] in route.get("specimen_pending", []):
+            return False
+        if r["stage"] == "joint_protocols" and report.get("joint_protocols", {}).get("status") == "conditional":
+            return False
+        return True
+    checks = [r for r in checks if measured(r)]
     return motion_key(report) + [
         sum(r["status"] == s for r in checks) for s in ("fail", "unknown")
     ]
@@ -203,6 +216,12 @@ def advice(report):
                 reason="Fix missing, intersecting or disconnected parts before interpreting stops.",
             )
         ]
+    process = report.get("fabrication_route", {}).get("clearance_evidence", {})
+    if process.get("missing_configuration") or process.get("process_limit") == "pending_calibration":
+        tasks.append(dict(priority=2, action=process["next_action"], geometry_edit=False,
+                          reason="Preserve the mechanism. Request process evidence separately from geometric repairs."))
+    elif process.get("next_action") in {"increase_process_gap", "review_coupon_risk"}:
+        tasks.append(dict(priority=1, action=process["next_action"], evidence=process))
     for name, r in travel(report).items():
         if r.get("coverage") != "pass":
             tasks.append(

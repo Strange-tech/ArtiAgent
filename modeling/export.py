@@ -15,6 +15,7 @@ def save(path, data):
 
 def write_urdf(root, meshes, joints):
     """Inverse of synthesis.source.prepare for rest frames with parallel axes."""
+    from synthesis.dof import MULTI, chart as make_chart, validate_chart
     from synthesis.source import UP
     from verification.explore import vec
     from verification.solids import unit
@@ -39,8 +40,19 @@ def write_urdf(root, meshes, joints):
             geometry = ET.SubElement(ET.SubElement(link, tag), "geometry")
             ET.SubElement(geometry, "mesh", filename=file.name)
 
+    chart = {}
     for j in joints:
-        joint = ET.SubElement(robot, "joint", name=j["name"], type=j["type"])
+        multi = j["type"] in MULTI
+        if multi:
+            if "coordinate_units" not in j or "axes" not in j:
+                authored = {k: j[k] for k in ("type", "axes", "limits") if k in j}
+                if "coordinate_units" in j and j["coordinate_units"] != list(MULTI[j["type"]]):
+                    raise ValueError("Unexpected coordinate units")
+                direction = unit(vec(j["axis"])) if "axis" in j else None
+                j = dict(j, **make_chart(authored, j["type"], direction, np.eye(3), j["origin_mm"]))
+            axes, limits = validate_chart(j)
+            chart[j["name"]] = dict(type=j["type"], axes=(axes @ UP).tolist(), limits=limits.tolist())
+        joint = ET.SubElement(robot, "joint", name=j["name"], type="fixed" if multi else j["type"])
         for k in ("parent", "child"):
             ET.SubElement(joint, k, link=j[k])
         ET.SubElement(
@@ -48,7 +60,7 @@ def write_urdf(root, meshes, joints):
             "origin",
             xyz=xyz((origins[j["child"]] - origins[j["parent"]]) / 1000),
         )
-        if j["type"] != "fixed":
+        if not multi and j["type"] != "fixed":
             ET.SubElement(joint, "axis", xyz=xyz(unit(vec(j["axis"]))))
             if j["type"] != "continuous":
                 scale = 0.001 if j["type"] == "prismatic" else 1.0
@@ -62,5 +74,8 @@ def write_urdf(root, meshes, joints):
                     velocity="0",
                 )
     path = root / "model.urdf"
+    if chart:
+        save(root / "motion.json", chart)
+        robot.set("artiagent_motion_spec", "motion.json")
     ET.ElementTree(robot).write(path)
     return path

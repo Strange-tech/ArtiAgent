@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from .installation_sites import find_sites
+from .dof import MULTI, guide
 from .local_geometry import measure, neighborhood
 from .mechanisms import rank
 from .missing_constraints import identify
@@ -22,7 +23,8 @@ def analyze_joint(work, joint, region, wall, gap, policy=None):
         parent=joint["parent"],
         child=joint["child"],
     )
-    if joint["type"] not in ("revolute", "continuous", "prismatic"):
+    multi = joint["type"] in MULTI
+    if not multi and joint["type"] not in ("revolute", "continuous", "prismatic"):
         return dict(
             row, state="unsupported", reason="No guide model for this joint type"
         )
@@ -30,7 +32,7 @@ def analyze_joint(work, joint, region, wall, gap, policy=None):
         data = neighborhood(work, name)
         data.region = region
         row.update(local_to_world=data.local_to_world.tolist())
-        if policy is not None:
+        if policy is not None and not multi:
             from .travel import plan_limits
 
             try:
@@ -46,7 +48,8 @@ def analyze_joint(work, joint, region, wall, gap, policy=None):
         )
         radius = max(1.0, float(np.linalg.norm(world_extent)))
         row["material"] = measure(data, radius_mm=radius)["links"]
-        row["motion"] = identify(data)
+        if not multi:
+            row["motion"] = identify(data)
         if data.invalid_links:
             return dict(
                 row,
@@ -54,6 +57,8 @@ def analyze_joint(work, joint, region, wall, gap, policy=None):
                 invalid_links=data.invalid_links,
                 reason="Invalid source solids",
             )
+        if multi:
+            return guide(row, data, radius, wall, gap)
         row["placement"] = find_sites(data, wall_mm=wall, gap_mm=float(gap[0]))
         row["mechanisms"] = rank(joint, row["motion"], row["placement"]["sites"], gap)
         if "travel" in row:
@@ -131,7 +136,7 @@ def summary(report):
     for j in report["joints"]:
         row = {
             k: j[k]
-            for k in ("joint", "joint_type", "state", "reason", "local_to_world", "operation")
+            for k in ("joint", "joint_type", "state", "reason", "local_to_world", "operation", "guidance")
             if k in j
         }
         if "travel" in j:

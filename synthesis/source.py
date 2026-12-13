@@ -9,6 +9,7 @@ import numpy as np
 import trimesh
 
 from modeling.export import save
+from .dof import chart, read_spec
 
 ROOT = Path(__file__).resolve().parents[1]
 UP = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=float)
@@ -58,11 +59,16 @@ def visual_mesh(visual, root):
     raise ValueError(f"Invalid or unsupported visual geometry: {spec.tag}")
 
 
-def prepare(urdf, workspace):
+def prepare(urdf, workspace, *, motion_spec=None):
     urdf, work = Path(urdf).resolve(), Path(workspace)
     robot = ET.parse(urdf).getroot()
     links = {link.attrib["name"]: link for link in robot.findall("link")}
     pending = list(robot.findall("joint"))
+    if motion_spec is None and robot.get("artiagent_motion_spec"):
+        if robot.get("artiagent_motion_spec") != "motion.json":
+            raise ValueError("Unexpected URDF motion reference. Supply --motion-spec explicitly.")
+        motion_spec = urdf.with_name("motion.json")
+    motions = read_spec(motion_spec, pending)
     roots = set(links) - {j.find("child").attrib["link"] for j in pending}
     if len(roots) != 1:
         raise ValueError("Expected one URDF root")
@@ -78,8 +84,6 @@ def prepare(urdf, workspace):
             raise ValueError("Invalid URDF child")
         t = poses[child] = poses[parent] @ origin(j)
         kind = j.attrib["type"]
-        if kind not in ("fixed", "revolute", "continuous", "prismatic"):
-            raise ValueError(f"Unsupported joint {kind}")
         axis_node = j.find("axis")
         axis = (
             vector(axis_node, "xyz", "1 0 0")
@@ -88,6 +92,14 @@ def prepare(urdf, workspace):
         )
         if not np.linalg.norm(axis):
             raise ValueError("Zero joint axis")
+        name = j.attrib["name"]
+        if name in motions:
+            motion = chart(motions[name], kind, axis if axis_node is not None else None,
+                           UP @ t[:3, :3], (1000 * UP @ t[:3, 3]).tolist())
+            joints.append(dict(name=name, parent=parent, child=child, **motion))
+            continue
+        if kind not in ("fixed", "revolute", "continuous", "prismatic"):
+            raise ValueError(f"Unsupported joint {kind} without a bounded --motion-spec")
         limits = [0, 0]
         if kind == "continuous":
             limits = [-np.pi, np.pi]
@@ -113,6 +125,8 @@ def prepare(urdf, workspace):
     inputs.mkdir(parents=True, exist_ok=True)
     parts, info = {}, {}
     digest = hashlib.sha256(urdf.read_bytes())
+    if motions:
+        digest.update(json.dumps(motions, sort_keys=True, allow_nan=False).encode())
     for link in links.values():
         for spec in link.findall("visual/geometry/mesh"):
             digest.update(

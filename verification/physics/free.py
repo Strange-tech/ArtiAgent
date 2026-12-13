@@ -171,7 +171,7 @@ def screen(meshes, plan, source, out, *, fine=False, drive_past_s=0.0,
             [python, "-I", str(Path(__file__).with_name("free_trial.py")), str(out)],
             capture_output=True,
             text=True,
-            timeout=900,
+            timeout=max(1, int(os.getenv("ARTIAGENT_DRIVE_TIMEOUT_S", "900"))),
         )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("Free-body simulation timed out") from exc

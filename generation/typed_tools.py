@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 TYPED_TOOLS = (
     "joint_analysis",
+    "joint_template",
     "local_geometry",
     "available_space",
     "existing_constraints",
@@ -50,6 +51,12 @@ def register(app, run):
     def query(op, domain="source", **kwargs):
         args = {k: v for k, v in kwargs.items() if v is not None}
         return run("query", dict(op=op, domain=domain, **args))
+
+    @app.tool()
+    def joint_template(family: Name | None = None, options: dict | None = None):
+        """List C1 templates, or inspect a family's roles, dimensions in mm and C2 evidence needs."""
+        data = {k:v for k,v in dict(family=family, options=options).items() if v is not None}
+        return run("joint_template", data)
 
     @app.tool()
     def joint_analysis(joint: Name):

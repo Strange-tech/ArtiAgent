@@ -11,6 +11,7 @@ import trimesh
 
 from .material import material_components, validate_volume_bound
 from .solids import load_volume, solid, unit
+from .dof import MULTI, samples as chart_samples, transform
 
 
 def allowed_region(region):
@@ -106,6 +107,7 @@ def screen(work, samples=9):
 
     for a, b in itertools.combinations(bodies, 2):
         check(a, b, np.eye(4), None, 0.0)
+    chart_counts = {}
     for j in source.get("joints", []):
         if j["type"] == "fixed" or not bodies:
             continue
@@ -113,20 +115,23 @@ def screen(work, samples=9):
         for edge in source["joints"]:
             if edge["parent"] in moving:
                 moving.add(edge["child"])
-        z = unit(j["axis"])
-        poses = list(np.linspace(*j["limits"], samples))
+        if j["type"] in MULTI:
+            coordinates = chart_samples(j, samples)
+            chart_counts[j["name"]] = len(coordinates)
+            poses = [(q, transform(j, q)) for q in coordinates]
+        elif j["type"] in ("prismatic", "revolute", "continuous"):
+            z = unit(j["axis"])
+            poses = [(float(t), trimesh.transformations.translation_matrix(z * t)
+                      if j["type"] == "prismatic" else
+                      trimesh.transformations.rotation_matrix(t, z, j["origin_mm"]))
+                     for t in np.linspace(*j["limits"], samples)]
+        else:
+            raise ValueError(f"Unsupported joint type {j['type']}")
         for a in sorted(moving & bodies.keys()):
             for b in sorted(bodies.keys() - moving):
-                for t in poses:
-                    T = (
-                        trimesh.transformations.translation_matrix(z * t)
-                        if j["type"] == "prismatic"
-                        else trimesh.transformations.rotation_matrix(
-                            t, z, j["origin_mm"]
-                        )
-                    )
+                for t, T in poses:
                     before = len(hits)
-                    check(a, b, T, j["name"], float(t))
+                    check(a, b, T, j["name"], t)
                     if len(hits) > before:
                         break
     repairs = [
@@ -152,6 +157,7 @@ def screen(work, samples=9):
         feasible=False if hits else None,
         scope="Rest and sampled single-joint poses under the original per-link volume tolerance. No witness does not establish feasibility. Repaired inputs require review.",
         samples_per_joint=samples if region is not None else 0,
+        **({"multi_dof_samples": chart_counts} if chart_counts else {}),
         protected_screen=("partial" if invalid else "checked")
         if region is not None
         else "no_edit_region",

@@ -111,7 +111,20 @@ def route_evidence(report, plan, source):
     result = dict(stage="fabrication_route", mode=mode, gates=gates, units=co,
                   scope="Nominal geometric assembly and sliced manufacture. Co-prints additionally require an observed release and travel test.")
     if co:
-        gates["co_print_gap"] = combine([r for r in checks if r["stage"] == "co_print_gap"])
+        gaps = [r for r in checks if r["stage"] == "co_print_gap"]
+        gates["co_print_gap"] = combine(gaps)
+        from .calibration import process_evidence
+        evidence = process_evidence(co, checks, plan)
+        result["clearance_evidence"] = evidence
+        if "slice_profile_mismatch" in evidence["missing_configuration"]:
+            gates["process_match"] = "fail"
+        if evidence["process_limit"] == "coupon_screen":
+            if gates["co_print_gap"] != "fail":
+                gates["co_print_gap"] = ("pass" if evidence["minimum_surface_gap_mm"] >= evidence["required_mm"] else "fail")
+        elif evidence["process_limit"] == "partial_coupon_risk" or (
+                plan.get("co_print_calibration") is not None and evidence["missing_configuration"]):
+            if gates["co_print_gap"] != "fail":
+                gates["co_print_gap"] = "unknown"
         moving = [j["name"] for j in source["joints"] if j["type"] != "fixed"]
         motion = {r["joint"]:r["coverage"] for r in checks if r["stage"] == "motion_range"}
         gates["intended_travel"] = combine([dict(status=motion.get(j,"unknown")) for j in moving]) if moving else "pass"
@@ -138,6 +151,17 @@ def route_evidence(report, plan, source):
                         result["specimen_id"] = trial["specimen_id"]
                 except (OSError, ValueError, AttributeError) as exc:
                     result["trial_error"] = str(exc)
+    # A strictly incomplete route remains incomplete. Only the well-identified
+    # need for a physical calibration can be deferred at the digital tier.
+    pending = []
+    if co and gates["first_release"] == "unknown":
+        pending.append("first_release")
+    if (co and gates["co_print_gap"] == "unknown" and gates["slice"] == "pass"
+            and evidence["process_limit"] == "pending_calibration"
+            and evidence["nominal_clearance"] == "pass" and not evidence["missing_configuration"]):
+        pending.append("co_print_gap")
+    result["specimen_pending"] = pending
+    result["digital_status"] = combine([dict(status=v) for k,v in gates.items() if k not in pending])
     result["status"] = combine([dict(status=v) for v in gates.values()])
     result["unresolved"] = [s for s,v in gates.items() if v != "pass"]
     return result

@@ -15,6 +15,12 @@ Agent 读四份短指南，分别是[建模](skills/modeling.md)、[机构选择
 
 实体设计阶段，Agent 按需查阅[关节分类](skills/references/joint_taxonomy.md)、[防脱](skills/references/retention_strategies.md)、[装配路径](skills/references/assembly_strategies.md)和 [FDM 尺寸与校准](skills/references/fdm_design_priors.md)。例如，转轮已有轴孔时，先检查它能否侧倾或沿轴滑出，再决定补支撑还是补止退。选型依据写入每个候选的 `plan.design`。
 
+## 关节生成和检查
+
+- **C1** 依据目标自由度、局部几何和操作方式选择结构。[机构分类和用法](skills/references/joint_taxonomy.md)覆盖 21 类结构与 3 个补充导向模板。受限会话可用 `joint_template()` 查看参数，用 `asset()` 将角色网格导入 Blender。
+- **C2** 独立读取编译后的实体，执行[结构专项检查](verification/joint_protocols/README.md)和[多坐标行程检查](synthesis/multi_dof.md)。几何、接触驱动、装配制造和实物测量分别报告。柔顺、磁力和载荷相关的估计均标明适用范围。
+- [A1 共印校准](verification/README.md#a1-共印校准)提供带实测表的试片。缺少实测时可复核数字条件，保留未测项。
+
 ## 在本机运行
 
 在项目根目录执行。沿用本机 `artiagent` 环境即可。新环境需要安装 `requirements.txt`，运行 MCP 另需 `requirements-generation.txt`。Blender 单独安装，可用 `BLENDER_BIN` 指定可执行文件。目前原生建模依赖 macOS 的 `sandbox-exec`，缺少隔离时拒绝执行。可选的动力学和切片另需引擎及配置。

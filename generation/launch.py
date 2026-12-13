@@ -21,6 +21,7 @@ def command(root, anchor, directory, prompt, image=None):
             "ARTIAGENT_BAMBU_PRESET",
             "ARTIAGENT_FREE_DYNAMICS",
             "ARTIAGENT_DYNAMICS_CYCLES",
+            "ARTIAGENT_DRIVE_TIMEOUT_S",
             "ARTIAGENT_ROBUSTNESS",
             "ARTIAGENT_LOADED_HOLD",
             "BAMBU_MACHINE_JSON",
@@ -31,13 +32,17 @@ def command(root, anchor, directory, prompt, image=None):
         )
         if k in os.environ
     }
+    drive_timeout = int(env.get("ARTIAGENT_DRIVE_TIMEOUT_S", "900"))
+    if drive_timeout < 1:
+        raise ValueError("ARTIAGENT_DRIVE_TIMEOUT_S must be positive")
     server = dict(
         command=sys.executable,
         args=["-m", "main", "serve", str(root.resolve()), anchor],
         cwd=str(ROOT),
         required=True,
         tools={name: {"approval_mode": "approve"} for name in MCP_TOOLS},
-        tool_timeout_sec=3600,
+        # A verify call also includes geometry, slicing, and independent C2.
+        tool_timeout_sec=max(3600, drive_timeout + 1800),
         env=env,
     )
 
@@ -125,7 +130,10 @@ def launch(root, anchor, prompt, image=None, *, acceptance=None):
                    "Inspect function_targets and counterexamples. Stop with pass when both goals have "
                    "support and the use is satisfied. Cite assumptions and evidence. Missing physical "
                    "tests alone never require a revision or an inconclusive verdict. Report strict C2, "
-                   "manufacturing risks and real-world validation separately. Never claim print readiness.")
+                   "manufacturing risks and real-world validation separately. Never claim print readiness. "
+                   "Keep a feasible co-print when only specimen_pending or an uncalibrated process gap remains. "
+                   "Treat missing_configuration as a host request. Change the design for a specific functional "
+                   "or manufacturing conflict, never solely to remove an unknown or reduce the number of warnings.")
     with tempfile.TemporaryDirectory(prefix="artiagent-client-") as folder:
         fd, name = tempfile.mkstemp(prefix="codex-", suffix=".jsonl", dir=root)
         os.close(fd)

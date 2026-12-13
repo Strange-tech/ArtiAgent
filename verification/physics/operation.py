@@ -159,11 +159,24 @@ def evaluate_operations(meshes, plan, source, contract):
         try:
             row = _joint(meshes, plan, source, name, contract["joint_use"][name], op,
                          loads[name], contract.get("preload_screen", {}))
+            if name in contract.get("joint_evidence", {}) and "demand_nm" in row:
+                from ..joint_protocols import verified_evidence, holding_evidence
+                record = verified_evidence(meshes, contract, name)
+                joint = next(j for j in source["joints"] if j["name"] == name)
+                measured = holding_evidence(record, row["demand_nm"], op["protocol"], joint.get("limits"))
+                row["holding_measurement"] = measured
+                if measured["status"] == "fail":
+                    row.update(status="blocked", holding_status="fail",
+                               reason="Measured upper torque is below sampled demand")
+                elif (measured["status"] == "supported" and row["status"] != "blocked"
+                      and op["protocol"] in ("friction_hold", "release_adjust_lock")):
+                    row.update(status="supported", holding_status="supported",
+                               reason="Measured lower bound covers sampled demand for this specimen")
         except (KeyError, TypeError, ArithmeticError, ValueError, RuntimeError, IndexError, OSError) as exc:
             row = dict(joint=name, protocol=op["protocol"], status="unknown",
                        holding_status="unknown", reason=str(exc))
         joints.append(row)
-    return dict(status="measured" if all(r["status"] in ("conditional", "not_applicable") for r in joints)
+    return dict(status="measured" if all(r["status"] in ("conditional", "not_applicable", "supported") for r in joints)
                 else "partial", joints=joints, scope="Static nominal loads and conditional preload. "
                 "All standard MuJoCo runs are unpreloaded controls. Test retention separately. "
                 "No proof of holding, release, durability or printability.")

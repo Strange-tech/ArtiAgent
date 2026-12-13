@@ -60,6 +60,8 @@ def render_part(work, out, part, *, draft=True):
     from verification.solids import load_volume
 
     assets = {p.stem: p for p in (work / "inputs").glob("*.stl")}
+    from .joint_assets import extend_assets
+    extend_assets(work, out, assets)
     target = out / (part + ".stl")
     sandbox.run_part((work / "design.py").read_text(), part, assets, target, draft=draft)
     return load_volume(target)
@@ -120,6 +122,7 @@ def build(root, design, spec, backend="bpy"):
         recipe=str(root / "model.py"),
         blender_version=version,
         urdf=str(path),
+        **({"motion_spec": str(root / "motion.json")} if (root / "motion.json").exists() else {}),
         intersections=intersections,
         motion=sweeps,
         view=str(view),

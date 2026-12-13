@@ -9,6 +9,7 @@ import trimesh
 
 from .finite_motion.pose_error import FULL, interval, landmarks, points
 from .solids import unit
+from synthesis.dof import MULTI
 
 
 def read(p):
@@ -42,7 +43,7 @@ def freeze(seed, *, tolerance_mm=None, seeds=(0, 1, 2), budget=8000, attempts=18
     tolerance_mm = _play_limit(tolerance_mm)
     if not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("Use distinct seeds")
-    if any(type(i) != int or i < 0 for i in seeds) or min(budget, attempts) < 1:
+    if any(type(i) is not int or i < 0 for i in seeds) or min(budget, attempts) < 1:
         raise ValueError("Invalid search budget or seed")
     src = data(seed/'source.json')
     from .motion_range import policies
@@ -61,7 +62,7 @@ def freeze(seed, *, tolerance_mm=None, seeds=(0, 1, 2), budget=8000, attempts=18
         kind, child, name = j['type'], j['child'], j['name']
         if kind == 'fixed':
             continue
-        if kind not in ('revolute', 'continuous', 'prismatic'):
+        if kind not in ('revolute', 'continuous', 'prismatic') and kind not in MULTI:
             raise ValueError(f'Unsupported joint {name} ({kind})')
         boxes = edit.get('boxes_mm', []) + edit.get('link_boxes_mm', {}).get(child, [])
         extras = (overrides or {}).get(name, {})
@@ -73,15 +74,18 @@ def freeze(seed, *, tolerance_mm=None, seeds=(0, 1, 2), budget=8000, attempts=18
         pts = (points(extras['landmarks_mm']).tolist() if 'landmarks_mm' in extras
                else landmarks(np.vstack(vs), boxes))
         slider = kind == 'prismatic'
-        required = list(interval(j['limits']))
-        allowed = required if hard_stops else (None if slider else list(FULL))
+        multi = kind in MULTI
+        required = j['limits'] if multi else list(interval(j['limits']))
+        allowed = required if hard_stops else (None if slider or multi else list(FULL))
         tol = _play_limit(extras.get('tolerance_mm', tolerance_mm))
         targets.append(dict(joint=name, type=kind, child=child, parent=j['parent'],
                             origin_mm=j['origin_mm'], axis=unit(j['axis']).tolist(),
                             required=required, range=ranges[name], allowed=allowed, tolerance_mm=tol,
                             play_policy='measure_only' if tol is None else 'explicit_limit',
                             search_scale_mm=1.0 if tol is None else tol,
-                            parameter_unit='mm' if slider else 'rad', landmarks_mm=pts,
+                            parameter_unit='mixed' if multi else 'mm' if slider else 'rad',
+                            **(dict(axes=j['axes'], coordinate_units=j['coordinate_units']) if multi else {}),
+                            landmarks_mm=pts,
                             span_mm=float(np.linalg.norm(np.ptp(pts, axis=0)))))
     if set(overrides or {}) - {c['joint'] for c in targets}:
         raise ValueError('Unknown joint in overrides')

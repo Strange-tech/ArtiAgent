@@ -8,6 +8,7 @@ from trimesh import transformations as tf
 
 from .solids import SurfaceDistances, overlap, path_check, solid, unit
 from .thread_motion import check_thread
+from .dof import MULTI, scalar_factors
 
 
 def vec(x):
@@ -173,6 +174,10 @@ def pose(path, values):
     for j in path:
         if j["type"] == "fixed":
             continue
+        if j["type"] in MULTI:
+            from .dof import transform
+            m = m @ transform(j, values.get(j["name"], np.zeros(len(j["axes"]))))
+            continue
         v = values.get(j["name"], 0.0)
         axis = unit(vec(j["axis"]))
         m = m @ (
@@ -201,14 +206,40 @@ def speed(path, mesh, start, end):
     return total, radius
 
 
+def _components(paths, joints, waypoints, stages):
+    """Expand T1 T2 R or R1 R2 R3 in place, preserving tree ordering and pivots."""
+    expanded = {}
+    values = [dict(q) for q in waypoints]
+    for j in joints:
+        name = j["name"]
+        expanded[name] = scalar_factors(j)
+        if j["type"] not in MULTI:
+            continue
+        axes = j["axes"]
+        for q in values:
+            vector = q.pop(name, [0.] * len(axes))
+            if (not isinstance(vector, (list, tuple)) or len(vector) != len(axes)
+                    or any(type(v) not in (int, float) or not math.isfinite(v) for v in vector)):
+                raise ValueError(f"Expected {len(axes)} coordinates for {name}")
+            q.update({(name, i): value for i, value in enumerate(vector)})
+    paths = {n: [c for j in path for c in
+                 expanded[j["name"]][:stages.get(j["name"], {}).get(n)]] for n, path in paths.items()}
+    limits = {j["name"]: j["limits"] for items in expanded.values()
+              for j in items if j["type"] != "fixed"}
+    return paths, limits, values
+
+
 def coupled(meshes, plan, source, waypoints):
     """Piecewise linear simultaneous joint travel. Bound relative point speed."""
     paths = chains(source)
     paths = {n: paths[owner] for n, owner in plan["parts"].items()}
-    limits = {j["name"]: j["limits"] for j in source["joints"] if j["type"] != "fixed"}
     if len(waypoints) < 2:
         raise ValueError("Supply two or more joint configurations")
-    for q in waypoints:
+    from .dof import validate_stages
+    validate_stages(plan, source)
+    paths, limits, coordinates = _components(paths, source["joints"], waypoints,
+                                             plan.get("joint_stages", {}))
+    for q in coordinates:
         if not q.keys() <= limits.keys() or any(
             not lo <= q.get(k, 0) <= hi for k, (lo, hi) in limits.items()
         ):
@@ -216,7 +247,7 @@ def coupled(meshes, plan, source, waypoints):
     solids = {k: solid(v) for k, v in meshes.items()}
     d = SurfaceDistances()
     findings = []
-    for i, (a, b) in enumerate(zip(waypoints, waypoints[1:])):
+    for i, (a, b) in enumerate(zip(coordinates, coordinates[1:])):
         for x, y in itertools.combinations(meshes, 2):
             # Transform x into y's rest frame. Cancel the common prefix.
             left, right = paths[x], paths[y]
@@ -301,8 +332,8 @@ def play(
         x = unit(np.cross(z, np.eye(3)[np.argmin(abs(z))]))
         axes = [x, -x, np.cross(z, x), -np.cross(z, x)]
         probes = [
-            dict(shift_mm=(a * l).tolist())
-            for l in (0.1, 0.5, 2.0)
+            dict(shift_mm=(a * distance).tolist())
+            for distance in (0.1, 0.5, 2.0)
             for a in [z, -z, *axes]
         ]
         probes.extend(
@@ -394,6 +425,8 @@ def gravity(
 ):
     """Static external loads from actual nominal meshes. Locked pose, uniform effective density."""
     positions = positions or {}
+    if any(j["type"] in MULTI for j in source["joints"]):
+        raise ValueError("Scalar axial load projections are undefined for a multi-coordinate joint")
     g = vec(gravity_m_s2)
     paths = chains(source)
     limits = {j["name"]: j["limits"] for j in source["joints"] if j["type"] != "fixed"}

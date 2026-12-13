@@ -263,7 +263,19 @@ python main.py c2-compare outputs/c1-rerun-ihFp3NaC --output outputs/my-c2-study
 键绑定源关节、所有输出网格、组装步骤、工艺、切片配置与每块板的 G-code。
 检查器在复验中读取宿主的试件观察；Agent 在计划里的自述不作为实测证据。
 该记录不证明承载、疲劳、寿命或批次良率。功能判断与路线判断分别记录；
-受限生成的最终成功还要求路线通过。
+严格制造模式要求完整路线证据。默认 joint-function 模式单列数字门槛与实物证据，最后还需客户端评定。只复算数字门槛时不能代替该评定。
+
+### A1 共印校准
+
+```sh
+python main.py clearance-coupons --output outputs/a1-trial --slice-a1
+```
+
+检查 `print/plate-01.3mf` 以及本地切片预览。两排分别检查竖轴转动间隙和桥下滑块释放，单侧名义间隙 0.15 至 0.50 mm。观察表与实际切片配置绑定。按输出目录里的 README 记录首次活动与全程，把 observations.json 的内容交给宿主写入下一次冻结合同的 `fixed_plan.co_print_calibration`。每排从最大间隙向下统计连续实测成功的档位，以两排较大的最低档作筛查。任一档缺测或有一件不通过便停止向下推断。整件的首次活动依然独立核查。
+
+`fabrication_route.gates` 保留严格状态。只有组内所有配对都已测量、无重叠、净空为正、实际切片及工艺配置齐全、仅缺实测校准时，才将共印工艺间隙留在 `specimen_pending`。原合同规定的接口间隙、装配、排板、目标行程和接触驱动仍逐项检查。工艺不匹配应先核对配置，反例应回到对应的几何或操作步骤。任何真实试件的相反证据都需单独处理。
+
+[机构专项检查与实物记录](joint_protocols/README.md) 使用完整网格摘要绑定试件。用 `python main.py c2-evaluate "$BUILD" --joint-protocols --output "$R/roles"` 对已有声明重测。多自由度输入和分级运动参见[多坐标运动](../synthesis/multi_dof.md)。
 
 ## C2 复测既有终稿
 
@@ -286,7 +298,7 @@ python main.py c2-evaluate "$BUILD" --dynamics --bidirectional --cycles 3 --fine
 
 ### 自由刚体动力学
 
-完整 `verify` 默认请求双向、每个起始方向连续三个周期的自由刚体试验。宿主可以在启动受限会话前设置正整数 `ARTIAGENT_DYNAMICS_CYCLES`，例如 10。草稿编译保持轻量。独立复测 `c2-evaluate --dynamics` 由命令参数控制，默认保留旧的单次行程协议，追加 `--bidirectional --cycles 10` 可执行十周期复测。
+完整 `verify` 默认请求双向、每个起始方向连续三个周期的自由刚体试验。宿主可以在启动受限会话前设置正整数 `ARTIAGENT_DYNAMICS_CYCLES`，例如 10。自由体仿真进程默认最多等待 900 秒。耗时较长的模型可在运行前设置 `ARTIAGENT_DRIVE_TIMEOUT_S=3600`。该值只控制宿主等待时间，不改变物理步长、周期、行程或判定条件。草稿编译保持轻量。独立复测 `c2-evaluate --dynamics` 由命令参数控制，默认保留旧的单次行程协议，追加 `--bidirectional --cycles 10` 可执行十周期复测。
 
 多关节试验在 `physical_simulation.cross_joint` 按驱动关节和起始方向汇总。每次只对一个关节施力，所有连接件均按各自参考件测量，`remote` 表示该件不在受驱关节两侧。未声明销轴或螺纹的共用附属件采用相邻受驱关节的投影轴，否则按源顺序选择首个关联轴。查看 `frame_joint`、`incident_joints` 和 `basis`，不要把投影直接当成退扣。
 

@@ -39,10 +39,11 @@ def blockers(report):
     return sorted(issues, key=lambda c: priority.get(c["stage"], 3))
 
 
-def evaluate(work, *, full=False, visual=True):
+def evaluate(work, *, full=False, visual=True, archived_build=None):
     work = Path(work).resolve()
     snapshot = revision(work)
-    report = compile_design(work, full=full)
+    kwargs = {} if archived_build is None else {"archived_build": archived_build}
+    report = compile_design(work, full=full, **kwargs)
     if full:
         from .independent import full_check
 

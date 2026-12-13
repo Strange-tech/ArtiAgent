@@ -46,3 +46,15 @@ insertion direction or a reversible route. List each physical part once
 across all steps. A frozen separate-installation requirement takes precedence.
 Read `fabrication_route` after verifying. Distinguish slice evidence, actual
 first release and full travel from the agent's assessment of joint function.
+
+### Process evidence
+
+Read `fabrication_route.clearance_evidence`, `specimen_pending` and the host's
+`function_targets`. Keep a candidate when it meets both digital goals and the
+only unresolved step is specimen testing. Treat a missing or mismatched slice
+profile as a host configuration request. An observed interference or an
+explicit process gap violation requires investigation. Report unmeasured
+first release, printed thread fit, elastic recovery, holding load and magnetic
+retention where applicable. Never substitute a nominal design dimension for a
+coupon observation. Never trade one mechanism for another solely to reduce the
+count of unknowns.

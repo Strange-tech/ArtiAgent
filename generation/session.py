@@ -27,6 +27,8 @@ REFERENCES = {
     "fdm_design_priors": "Size fits and printable features under process uncertainty.",
 }
 EDITABLE = {
+    "joint_protocols",
+    "joint_stages",
     "joint_operations",
     "parts",
     "interfaces",
@@ -43,6 +45,7 @@ PROCESS = {
     "bed_provisional",
     "separate_installation_required",
     "print_in_place_gap_mm",
+    "co_print_calibration",
     "plate_margin_mm",
     "part_spacing_mm",
 }
@@ -84,9 +87,13 @@ def code():
 def validate_contract(c, src):
     from verification.physics.operation import validate_use
     validate_use(c, src)
+    if "joint_evidence" in c:
+        from verification.joint_protocols import validate_evidence
+        validate_evidence(c, src)
     if set(c) - {
         "joint_use",
         "preload_screen",
+        "joint_evidence",
         "edit_region",
         "fixed_plan",
         "gap_mm",
@@ -104,7 +111,7 @@ def validate_contract(c, src):
     if c.get("toolset", "bpy") != "bpy":
         raise ValueError("Only native Blender bpy is supported")
     if "compile_limit" in c and (
-        type(c["compile_limit"]) != int or c["compile_limit"] < 1
+        type(c["compile_limit"]) is not int or c["compile_limit"] < 1
     ):
         raise ValueError("Expected positive compile limit")
     from verification.refinement.region_expansion import validate as validate_growth
@@ -119,6 +126,10 @@ def validate_contract(c, src):
     stock_allowance(fixed)
     if "separate_installation_required" in fixed and type(fixed["separate_installation_required"]) is not bool:
         raise ValueError("separate_installation_required must be boolean")
+    if "co_print_calibration" in fixed:
+        from verification.manufacturing.calibration import thresholds
+        trial = fixed["co_print_calibration"]
+        thresholds(trial, trial.get("profile") if isinstance(trial, dict) else None)
     if "print_in_place_gap_mm" in fixed:
         gap = fixed["print_in_place_gap_mm"]
         if type(gap) not in (int, float) or not 0 < gap < math.inf:
@@ -229,7 +240,7 @@ def init(root, prepared=None, contract=None):
         if (
             set(contract) != {"backend", "author_limit"}
             or contract["backend"] != "bpy"
-            or type(contract["author_limit"]) != int
+            or type(contract["author_limit"]) is not int
             or contract["author_limit"] < 1
         ):
             raise ValueError(
@@ -254,6 +265,11 @@ def check_plan(plan, c):
         raise ValueError("Supply parts and assembly")
     from verification.physics.operation import validate_plan
     validate_plan(plan, c)
+    if "joint_protocols" in plan:
+        if c.get("guidance") == "c2_only":
+            raise ValueError("No C1 templates in the C2-only condition")
+        from verification.joint_protocols import validate_plan as validate_protocols
+        validate_protocols(plan, c)
     for interface in plan.get("interfaces", []):
         if interface.get("gap_mm") != c["gap_mm"]:
             raise ValueError("Interface must use frozen gap_mm")
@@ -303,6 +319,12 @@ def checked_design(design, plan, c):
 
 
 def store_design(w, design, plan):
+    if "joint_protocols" in plan:
+        from verification.joint_protocols import validate_plan
+        validate_plan(plan, source=read(w / "source.json"))
+    if "joint_stages" in plan:
+        from verification.dof import validate_stages
+        validate_stages(plan, read(w / "source.json"))
     (w / "design.py").write_text(design)
     save(w / "plan.json", plan)
 
@@ -357,6 +379,8 @@ def build(root, w, full):
                     "joint",
                     "mode",
                     "required",
+                    "axes",
+                    "coordinate_units",
                     "unit",
                     "tolerance",
                     "coverage",
@@ -600,8 +624,8 @@ def dispatch(root, mode, op, data):
             if (
                 log.exists()
                 and sum(
-                    json.loads(l)["op"] == "author"
-                    for l in log.read_text().splitlines()
+                    json.loads(line)["op"] == "author"
+                    for line in log.read_text().splitlines()
                 )
                 >= c["author_limit"]
             ):
@@ -639,6 +663,14 @@ def dispatch(root, mode, op, data):
         (root / "current").write_text(w.name)
         return result
     c = read(root / "seed/constraints.json")
+    if op == "joint_template":
+        from modeling.joint_assets import definition
+        from synthesis.joint_catalog import FAMILIES
+        if not data:
+            return FAMILIES
+        if set(data) - {"family", "options"}:
+            raise ValueError("Expected family and optional drawing inputs")
+        return definition(data.get("family"), data.get("options"))
     if op == "joint_options":
         raise ValueError(
             "joint_options retired. Use manual(reference='joint_taxonomy') and source queries."

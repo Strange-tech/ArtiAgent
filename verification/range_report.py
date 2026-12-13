@@ -19,11 +19,15 @@ def _record(out, model, row):
     def scale(x):
         return None if x is None else math.degrees(x) if angle else float(x)
 
-    lo, hi = row.get("required") or (None, None)
+    multi = row.get("mode") == "multi_dof"
+    lo, hi = (None, None) if multi else row.get("required") or (None, None)
+    coordinates = " × ".join(f"[{a:.5g}, {b:.5g}] {u}" for (a, b), u in
+                             zip(row["required"], row["coordinate_units"])) if multi else ""
     item = dict(
         case=model["case"], title=model["title"], method=model["method"],
         joint=row["joint"], mode=row["mode"], geometry=model["geometry"],
-        unit="deg" if angle else "mm", required_lower=scale(lo), required_upper=scale(hi),
+        unit="mixed" if multi else "deg" if angle else "mm", required_coordinates=coordinates,
+        required_lower=scale(lo), required_upper=scale(hi),
         coverage=row.get("coverage", "unknown"), nominal_status=row.get("nominal_status", "unknown"),
         status=row.get("status", "unknown"), full_turn=bool(row.get("full_turn")),
         reason=row.get("reason") or "", evidence=quote((directory / "range.json").as_posix()),
@@ -136,12 +140,15 @@ function update(){
    }));
    const c=add($('cards'),'article'),h=add(c,'header');
    add(h,'b',r.case+'　'+r.title+' · '+r.joint);add(h,'span',r.method);
-   add(c,'p',(modes[r.mode]||r.mode)+' · 输入 '+fmt(r.required_lower)+' 至 '+fmt(r.required_upper)
-     +(r.full_turn?' · 已验证整圈可达':''));
-   plot(c,r,ends,fmt);
+   if(r.mode==='multi_dof')add(c,'p','多自由度 · 输入 '+r.required_coordinates);
+   else{
+     add(c,'p',(modes[r.mode]||r.mode)+' · 输入 '+fmt(r.required_lower)+' 至 '+fmt(r.required_upper)
+       +(r.full_turn?' · 已验证整圈可达':''));
+     plot(c,r,ends,fmt);
+   }
    add(c,'p','行程覆盖 '+status(r.coverage)+'　沿轴检查 '+status(r.nominal_status)+'　综合 '+status(r.status));
    let known=false,breach=false;
-   const override=$(r.unit).value;
+   const override=ends.length?$(r.unit).value:'';
    for(const e of ends){
      const pieces=[e.label];
      if(e.tol!=null)pieces.push('原公差 '+fmt(e.tol));

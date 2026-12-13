@@ -32,9 +32,26 @@ class ToolBoundary(unittest.TestCase):
         args = command(ROOT, "test", ROOT, "test")
         cfg = next(a for a in args if a.startswith("mcp_servers.artiagent="))
         tools = tomllib.loads(cfg)["mcp_servers"]["artiagent"]["tools"]
-        self.assertEqual(
-            tools, {key: {"approval_mode": "approve"} for key in MCP_TOOLS}
-        )
+        self.assertEqual(tools, {key: {"approval_mode": "approve"} for key in MCP_TOOLS})
+
+    def test_drive_timeout_is_forwarded_with_time_for_other_verification_stages(self):
+        import os
+        import tomllib
+
+        def server():
+            args = command(ROOT, "test", ROOT, "test")
+            cfg = next(a for a in args if a.startswith("mcp_servers.artiagent="))
+            return tomllib.loads(cfg)["mcp_servers"]["artiagent"]
+
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(server()["tool_timeout_sec"], 3600)
+            os.environ["ARTIAGENT_DRIVE_TIMEOUT_S"] = "3600"
+            extended = server()
+            self.assertEqual(extended["env"]["ARTIAGENT_DRIVE_TIMEOUT_S"], "3600")
+            self.assertEqual(extended["tool_timeout_sec"], 5400)
+            os.environ["ARTIAGENT_DRIVE_TIMEOUT_S"] = "0"
+            with self.assertRaises(ValueError):
+                server()
 
 
 class TypedTransport(unittest.IsolatedAsyncioTestCase):
@@ -52,24 +69,18 @@ class TypedTransport(unittest.IsolatedAsyncioTestCase):
                 ClientSession(*streams) as client,
             ):
                 await client.initialize()
-                schemas = {
-                    t.name: t.inputSchema for t in (await client.list_tools()).tools
-                }
+                schemas = {t.name: t.inputSchema for t in (await client.list_tools()).tools}
                 self.assertEqual(set(schemas), set(MCP_TOOLS))
                 probe = schemas["assembly_probe"]
                 self.assertFalse(probe["additionalProperties"])
                 self.assertEqual(set(probe["required"]), {"part", "obstacle"})
                 section = schemas["section"]
                 self.assertFalse(section["additionalProperties"])
-                self.assertEqual(
-                    set(section["required"]), {"parts", "origin_mm", "direction"}
-                )
+                self.assertEqual(set(section["required"]), {"parts", "origin_mm", "direction"})
                 vector = section["properties"]["origin_mm"]
                 self.assertEqual((vector["minItems"], vector["maxItems"]), (3, 3))
                 self.assertEqual(vector["items"]["type"], "number")
-                self.assertEqual(
-                    section["properties"]["domain"]["enum"], ["source", "build"]
-                )
+                self.assertEqual(section["properties"]["domain"]["enum"], ["source", "build"])
 
                 async def run(name, **args):
                     reply = await client.call_tool(name, args)
@@ -95,14 +106,10 @@ class TypedTransport(unittest.IsolatedAsyncioTestCase):
                 legacy = await run(
                     "generation",
                     action="query",
-                    arguments=dict(
-                        params, op="section", domain="source", parts=["body_0_0"]
-                    ),
+                    arguments=dict(params, op="section", domain="source", parts=["body_0_0"]),
                 )
                 self.assertEqual(result, legacy)
-                hits = await run(
-                    "ray", parts=["base"], origin_mm=[-4, 0, 0], end_mm=[4, 0, 0]
-                )
+                hits = await run("ray", parts=["base"], origin_mm=[-4, 0, 0], end_mm=[4, 0, 0])
                 self.assertEqual(hits["result"]["body_0_0"]["count"], 2)
                 await run("pair", parts=["base", "arm"])
                 await run("components", parts=["arm"])

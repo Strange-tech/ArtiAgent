@@ -194,7 +194,7 @@ def slice_a1(build, out):
 def evaluate(
     build, output, *, slicing=False, dynamics=False, fine=False, drive_past_s=0.0,
     cycles=1, bidirectional=False, inversion=False, holding=False, tolerance=False,
-    robustness=False, offsets_mm=None, operation=False, loaded_hold=False,
+    robustness=False, offsets_mm=None, operation=False, loaded_hold=False, joint_protocols=False,
 ):
     build = Path(build).resolve()
     out = Path(output).resolve()
@@ -202,8 +202,8 @@ def evaluate(
         inversion = holding = tolerance = True
     if loaded_hold:
         operation = True
-    if not (slicing or dynamics or inversion or holding or tolerance or operation):
-        raise ValueError("Select --slice-a1, --dynamics, --inversion, --holding, --tolerance, --operation or --robustness")
+    if not (slicing or dynamics or inversion or holding or tolerance or operation or joint_protocols):
+        raise ValueError("Select --slice-a1, --dynamics, --inversion, --holding, --tolerance, --operation, --joint-protocols or --robustness")
     if offsets_mm is not None:
         if not tolerance:
             raise ValueError("--offsets-mm requires --tolerance or --robustness")
@@ -245,7 +245,7 @@ def evaluate(
         n + ".stl" for n in names if n not in missing
     ]
     operation = operation or (robustness and bool(plan.get("joint_operations")))
-    if operation and (build / "constraints.json").is_file():
+    if (operation or joint_protocols) and (build / "constraints.json").is_file():
         inputs.append("constraints.json")
     evidence["input_sha256"] = {n: digest(build / n) for n in inputs}
     if missing:
@@ -257,6 +257,10 @@ def evaluate(
     def meshes():
         return {n: load_volume(build / (n + ".stl"))[0] for n in names}
 
+    if joint_protocols:
+        from .joint_protocols import evaluate as check_protocols
+        host = json.loads((build/"constraints.json").read_text()) if "constraints.json" in inputs else {}
+        evidence["joint_protocols"] = _measure(lambda: check_protocols(meshes(), plan, source, host), missing)
     if operation:
         from .physics.operation import evaluate_operations
 

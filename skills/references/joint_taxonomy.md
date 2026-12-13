@@ -1,17 +1,92 @@
-# Joint taxonomy · 按机械功能组合关节
+# Joint taxonomy · 关节运动与结构选型
 
-A virtual joint specifies a relative motion. Several physical surfaces may work together to realize it. Choose guidance, capture, holding, limits and installation separately. One feature may serve several functions. Reuse any source feature whose geometry already meets the requirement.
+Specify the permitted motion first. Then choose the surfaces that guide it, the features that prevent escape and the user's method of setting or releasing it. Check how each feature gets into place. Reuse source geometry that already does its job. A virtual joint, a physical construction and a manufacturing route answer different questions.
 
-## Read motion in the joint frame
+## I. Motion in the joint frame · 按自由度分类
 
-| Target | Allow | Look for unwanted motion |
+| Target | Allowed coordinates | Probe beyond intent |
 | --- | --- | --- |
-| Revolute | Rotation about local Z over the requested arc | X/Y displacement, axial drift, tilt about X/Y, escape near either endpoint |
-| Continuous rotation | Repeated rotation about Z | The same deviations, plus winding, unscrewing and interference across the wrap angle |
-| Prismatic | Translation along Z over the stroke | Lift, sideways drift, roll about Z, pitch, yaw and run-off at an end |
-| Fixed | No relative motion | Separation, slip or twist. Fuse only when the host allows it and service access survives |
+| Revolute 旋转 · 1 | Rotation about Z over an arc or a continuous turn | Axial drift, sideways slip, tilt, escape at either end, winding and unscrewing across the wrap |
+| Prismatic 平移 · 1 | Translation along Z | Lift, sideways drift, roll, pitch, yaw and run-off at an end |
+| Spherical 球铰 · 3 | Three rotations about one center | Center drift, neck interference under combined tilt, separation and cable twist |
+| Universal 万向 · 2 | Successive rotations about intersecting X and Y axes | Independent free roll, center drift, yoke interference, clearance at combined angles |
+| Cylindrical 圆柱 · 2 | Independent travel and spin on the same Z axis | Lateral shift, tilt, run-off and coupling of spin to travel |
+| Planar 平面 · 3 | Travel along X and Y plus yaw about Z | Lift, tip, loss through an opening, interference at a diagonal position with yaw |
 
-This table describes intent. Finite gaps allow small coupled deviations. Probe a distant functional point as well as the axis. A short loose guide can look aligned at the pivot while the handle tip moves substantially. Preserve the host's metric. Ball joints, universal joints, screw pairs and linkages introduce different or coupled motion. Use them only if the target permits it or the complete assembly suppresses those extra motions.
+A Cardan joint can transmit shaft rotation while constraining relative roll. A screw instead couples rotation to travel through its lead. A planar four-bar generally constrains the path further than a free planar pair. Fixed closures need a separate check for separation, slip and twist. Preserve contact and service access if fusing components is permitted.
+
+Use the source axes, units and limits. In a bounded multi-axis chart report the sampled coordinate combinations, not just one-axis sweeps. Gaps allow small coupled deviations. Track both the axis and a distant functional point. Report observed lower bounds, proven upper bounds where available and untested motions. Apply only task-specific tolerances.
+
+## II. Physical constructions · 按实现结构分类
+
+The following names select local starter meshes in C1. The final column identifies critical questions for C2 and the remaining physical tests. The builder alone answers none of them.
+
+| Family | Appropriate starting point | Geometry and evidence to inspect |
+| --- | --- | --- |
+| **A · Hinges 合页** | | |
+| `print_in_place_hinge` 一体共印 | A seam with room for alternating barrels and an integral axle | Check radial and end gaps, bridge clearance, support access, common print pose, first release and travel. No loose pin is required. |
+| `knuckle_hinge` 分体销钉 | A removable headed pin through three knuckles | Test pin insertion, then keeper insertion. The open U-keeper needs its own side restraint. Recheck the full travel after capture. |
+| `living_hinge` 活铰链 | A thin web between two thicker leaves | Estimate bending strain from curvature. Check elastic recovery, axis migration, layer orientation and fatigue. |
+| `friction_hinge` 摩擦转轴 | Arbitrary angle setting with a threaded clamp and smooth journal | Check thread and shoulder engagement, fastening access, released motion, preload and slip under the worst downstream load. |
+| **B · Ball and socket 球铰** | | |
+| `snap_ball` 卡入球铰 | A ball on a stem seats in a four-slot cup | Compare throat, head and neck radii. Check opening deflection, recovery, rim clearance at combined tilt and pull-out. |
+| `clamp_ball` 夹紧球铰 | A transverse screw squeezes a split socket | Check how the ball is installed, screw access, achievable closure before bottoming, contact pressure and holding moment. |
+| `lined_ball` 软内衬球铰 | A separate compliant liner, for example TPU in a rigid cup | Check liner installation and retention, clearances at both interfaces, compression, creep and drag. The unloaded drawing leaves a gap. |
+| `hollow_ball` 通孔球铰 | A cable passes through the cup, ball and stem | Check the actual bent cable path, minimum bend radius, pinching, twist accumulation and room around the bore. |
+| **C · Multi-axis assemblies 万向与手腕** | | |
+| `cross_universal` 十字轴万向节 | A cruciform spider carries two orthogonal forks | Rotate the spider with the first axis and the output fork with both. Check combined angles, journal overlap and shaft speed variation. |
+| `flex_universal` 柔性万向节 | Two orthogonal bending webs with a central hub | Check parasitic travel, elastic torque, torsion and cyclic strain. This template models flexible webs. Do not infer its behavior from the Hobson name. |
+| `spherical_wrist` 三轴手腕 | Nested rings and an axial spindle form three serial revolute stages | Track each intermediate body. Check axis concurrence, ring clearance, singular configurations and spindle retention. Three independent ball joints would admit more motion. |
+| **D · Indexing and locking 分度与锁定** | | |
+| `indexing_gear` 齿轮分度 | Symmetric teeth and a sprung follower for discrete detents | Check both directions, reseating, missed positions, release torque and spring recovery. |
+| `hirth` 端面齿锁定 | Mating face teeth align at discrete pitch angles | Add an axial guide and a clamp or preload. Check disengagement stroke, rotation while clear and full seating when locked. Arbitrary angles require another method. |
+| `ratchet` 棘轮与弹性棘爪 | A sprung pawl engages asymmetric teeth | Check the intended advance, reverse blocking, pawl deflection, release method and accidental skips. |
+| **E · Compliance 柔顺机构** | | |
+| `spherical_flexure` 球柔顺关节 | Three inclined leaves suspend a platform around an approximate pivot | Measure center migration, combined bending, restoring moment and peak strain. |
+| `kresling` 折纸筒 | A twisted shell of triangular facets | Prescribe a coupled twist and extension path. Check both fold-edge lengths, self-contact, material strain and stability along the path. |
+| `bellows` 波纹管 | A corrugated shell offers distributed bending and axial motion | Compare available contour length to extension. Check fold contact, bend radius, buckling and recovery. |
+| **F · Joining and capture 拼接与防脱** | | |
+| `conical_snap` 锥形卡扣 | A tapered head passes a slotted retaining lip | Test insertion deflection, recovery and pull-out. A circular seat permits spin unless separately keyed. |
+| `dovetail` 燕尾榫 | End-fed profiled rail resists lift | Check normal flank gap, neck clearance, engagement, insertion and both end restraints. |
+| `rod_connector` 模块化杆接头 | Orthogonal radial sockets accept round rods | Test insertion depth and retention for each rod. Add a key or use a square profile for anti-rotation. |
+| `magnetic` 磁吸接头 | Recesses receive physical inserts and a register centers the halves | Include the magnets in the material and installation plan. Test insert capture, polarity, normal pull, shear and peel at the operating gap. |
+| **Additional lower pairs 其他运动副** | | |
+| `prismatic` 平移副 | A T-rail and slide | Preserve engagement across the stroke. Block unintended end exits after insertion. |
+| `cylindrical` 圆柱副 | A plain shaft and round sleeve | Verify simultaneous slide and spin, tilt, sleeve overlap at both ends and axial retention. |
+| `planar` 平面副 | A circular puck moves under a retaining lip | Test translations and yaw together, including reach to corners. Check capture against lift, tilt and edge escape. |
+
+## III. From catalog to Blender · 调用方式
+
+In a restricted fabrication session, call `joint_template()` to list families or `joint_template(family="snap_ball", options={"scale_mm":10,"clearance_mm":0.3})` to inspect one. Use `inputs` and `joint_analysis` to select dimensions. For a source joint named `pivot` with final part IDs `frame` and `arm`, the corresponding plan fragment is
+
+```json
+{
+  "joint_protocols": {
+    "pivot": {
+      "family": "snap_ball",
+      "parameters": {"scale_mm": 10, "clearance_mm": 0.3},
+      "parts": {"socket": "frame", "ball": "arm"}
+    }
+  }
+}
+```
+
+The host exposes `asset("joint_0_socket")` and `asset("joint_0_ball")` in `design.py`. The number is the zero-based position of the joint name among sorted `joint_protocols` keys. Map every role to a distinct real part. The asset suffix is the role, even when the part has a different name. Import each required source mesh, transform its starter from the joint frame into the frozen assembly and build real attachments. Remove conflicts and remeasure on the resulting meshes. Preserve required links and protected stock. Never enter evidence or a pass flag in the plan.
+
+For standalone development from the project root, use a new output directory per build.
+
+```sh
+python main.py joint-catalog snap_ball
+python main.py joint-build snap_ball --options '{"scale_mm":10,"clearance_mm":0.3}' --output outputs/snap-ball-example
+```
+
+The command writes role STLs and `joint.json`. Local origin is the nominal center. Z is the hinge axis, slide direction, ball stem, shaft or fold axis as applicable. Cross and wrist stages use local X, then Y, with Z as the last wrist axis. For planar motion Z is the plane normal.
+
+- `scale_mm` defaults to 10 and sets one drawing unit. For a ball, this is its radius. `clearance_mm` defaults to 0.3 and denotes a one-sided nominal gap where applicable. Use measured process clearances and stock dimensions. The template's scale and gap bounds protect its topology. They are not printer tolerances or motion acceptance thresholds.
+- Indexed families accept `teeth` (16), Kresling accepts `facets` (6) and bellows accept `folds` (4). At scale 10, the default through-hole `bore_radius_mm` is 1.2, `magnet_radius_mm` is 4 and `magnet_thickness_mm` is 2.2. Folded shells specify a radial offset. Inspect local sections before manufacturing.
+- The clamp templates use matching printed threads. A purchased M5 fastener requires a separately sized bore, seat and retention detail if hardware is permitted.
+- Use `print_with` only for parts that can be built together under the same process and orientation. A nominal assembly may still require split stock, inserted hardware, elastic deformation or a different route. A single compliant body cannot replace two required rigid links without a compatible host representation.
+- Keep joint operation, target travel, protection against escape, manufacturing and assembly checks independent. Rigid-body samples cannot establish snap recovery, flexure life, measured preload, magnetic forces or first release after printing.
 
 ## Rotational guidance · 旋转支撑
 
