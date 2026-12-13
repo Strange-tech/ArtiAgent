@@ -6,7 +6,7 @@ import fcl
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from ..solids import SurfaceDistances, solid
+from ..solids import SurfaceDistances, solid, intersection_state
 from .sliding import boxes, exact, slide
 
 EPS = 1e-6
@@ -49,14 +49,12 @@ def rest_issues(bodies):
     for a, b in itertools.combinations(sorted(bodies), 2):
         intersection = bodies[a] ^ bodies[b]
         volume = float(intersection.volume())
-        if (
-            intersection.status().name != "NoError"
-            or not np.isfinite(volume)
-            or volume != 0.0
-        ):
+        state = intersection_state(intersection)
+        if state not in {"clear", "contact"}:
             issues.append(
                 dict(
-                    parts=[a, b], volume_mm3=volume, boolean=intersection.status().name
+                    parts=[a, b], state=state, volume_mm3=volume if np.isfinite(volume) else None,
+                    boolean=intersection.status().name
                 )
             )
     return issues

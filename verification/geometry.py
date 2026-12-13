@@ -12,7 +12,7 @@ import trimesh
 
 from .incremental import revision
 from .material import material_components
-from .solids import SurfaceDistances, load_volume, solid, unit
+from .solids import SurfaceDistances, intersection_state, load_volume, solid, unit
 
 
 def bounds(points):
@@ -267,17 +267,23 @@ def check_geometry(solids, distances, plan, partial=False, progress=None):
     def add(stage, status, **details):
         checks.append(dict(stage=stage, status=status, **details))
 
-    collisions = []
+    collisions, contacts, uncertain = [], [], []
     for a, b in itertools.combinations(solids, 2):
 
         def intersect(left=solids[a], right=solids[b]):
             cut = left ^ right
-            return max(0.0, float(cut.volume())), None if cut.is_empty() else list(
-                cut.bounding_box()
+            state = intersection_state(cut)
+            v = float(cut.volume())
+            return state, v if np.isfinite(v) else None, (
+                list(cut.bounding_box()) if state in {"contact", "penetration"} else None
             )
 
-        volume, box = distances.reuse("overlap", solids[a], solids[b], None, intersect)
-        if volume > 1e-7:
+        state, volume, box = distances.reuse("rest_intersection", solids[a], solids[b], None, intersect)
+        if state == "contact":
+            contacts.append(dict(parts=[a, b], bounds_mm=box, residual_mm3=volume))
+        elif state == "unknown":
+            uncertain.append(dict(parts=[a, b], volume_mm3=volume))
+        elif state == "penetration":
             collisions.append(
                 {
                     "parts": [a, b],
@@ -296,8 +302,10 @@ def check_geometry(solids, distances, plan, partial=False, progress=None):
         "geometry",
         "fail"
         if collisions or islands or invalid
-        else ("unknown" if partial else "pass"),
+        else ("unknown" if partial or uncertain else "pass"),
         intersections=collisions,
+        contact_faces=contacts,
+        ambiguous_intersections=uncertain,
         disconnected=islands,
         material_components=components,
         invalid_shells=invalid,

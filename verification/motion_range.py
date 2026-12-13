@@ -84,12 +84,48 @@ def host_policies(work, source):
     return requested
 
 
+def separate_metrics(row):
+    """Separate reachability from stop evidence, retaining the legacy strict status.
+
+    Axial bounds concern the first obstruction on the prescribed path. Neither
+    the size of a bracket nor a failed escape search proves global containment.
+    """
+    row.setdefault("conditional_on_seating", False)
+    mode = row["mode"]
+    if mode in ("continuous", "coverage_only"):
+        row.update(containment="not_applicable", axial_limit_status="not_applicable",
+                   coupled_containment="not_applicable")
+        return row
+    ends = [row.get(name) or {} for name in ("lower", "upper")]
+    axial = policy = "unknown"
+    if mode == "bounded" and row["coverage"] == "pass":
+        if row.get("full_turn") or any(end.get("unrestricted") for end in ends):
+            axial = "unrestricted"
+        elif all(end.get("stop_extra") is not None or end.get("blocked_extra") is not None
+                 for end in ends):
+            axial = "bounded"
+        states = [end.get("status") for end in ends]
+        if "fail" in states:
+            policy = "fail"
+        elif all(s == "pass" for s in states):
+            policy = "pass"
+    escape = row.get("escape") or {}
+    if row.get("tree_overtravel") or escape.get("status") == "fail":
+        coupled = "witness"
+    elif (escape.get("stats") or {}).get("attempts"):
+        coupled = "unknown"
+    else:
+        coupled = "not_run"
+    row.update(containment=axial, axial_limit_status=policy, coupled_containment=coupled)
+    return row
+
+
 def unavailable(source, rules, reason):
-    return [dict(stage="motion_range", joint=j["name"], status="unknown",
+    return [separate_metrics(dict(stage="motion_range", joint=j["name"], status="unknown",
                  nominal_status="unknown", coverage="unknown", required=j["limits"],
                  unit="mixed" if j["type"] in MULTI else "mm" if j["type"] == "prismatic" else "rad",
                  **rules[j["name"]], lower=None, upper=None, full_turn=False,
-                 escape=None, reason=reason)
+                 escape=None, reason=reason))
             for j in source["joints"] if j["type"] != "fixed"]
 
 
@@ -97,7 +133,9 @@ def describe(row):
     unit = row["unit"]
     def fmt(x):
         return f"{math.degrees(x):.5g} deg" if unit == "rad" else f"{x:.5g} mm"
-    msgs = [f"coverage={row['coverage']}"]
+    msgs = [f"coverage={row['coverage']}", f"axial containment={row.get('containment', 'unknown')}"]
+    if row.get("conditional_on_seating"):
+        msgs.append("Conditional on the modelled poses. See unresolved rest geometry separately")
     if row.get("full_turn"):
         msgs.append("full rotation reachable")
     for side in ("lower", "upper"):
@@ -124,8 +162,6 @@ def evaluate_ranges(meshes, owners, source, bodies, distances, motions, rules, *
                     geometry, full, progress=None, escape_budget=64):
     """Fail on positive evidence. Passing an axial stop never proves all paths stop."""
     from .range_axis import check_range
-    if geometry != "pass":
-        return unavailable(source, rules, "Missing or invalid rest geometry")
     if progress:
         progress("motion_range/coverage_and_endpoints")
     # Retain every tree edge so downstream links follow scalar ancestors correctly.
@@ -136,9 +172,11 @@ def evaluate_ranges(meshes, owners, source, bodies, distances, motions, rules, *
     joints = {j["name"]: j for j in source["joints"]}
     for row in rows:
         name = row["joint"]
-        row.update(nominal_status=row["status"], escape=None)
+        conditional = geometry != "pass" or bool(row.get("internal_rest_issues"))
+        row.update(nominal_status=row["status"], escape=None,
+                   conditional_on_seating=conditional, geometry_status=geometry)
         if row["mode"] == "bounded":
-            if full and row["coverage"] == "pass":
+            if full and row["coverage"] == "pass" and not conditional:
                 from .range_escape import search_escape
                 if progress:
                     progress("motion_range/bypass/" + name)
@@ -148,6 +186,9 @@ def evaluate_ranges(meshes, owners, source, bodies, distances, motions, rules, *
             row["status"] = "fail" if row["nominal_status"] == "fail" or escaped else "unknown"
         row["scope"] = (row.get("scope", "") + " Nominal seated geometry, other joints at rest. "
                         "An axial bracket does not exclude coupled escape. No loads or print variation.")
+        if conditional and row["status"] != "fail":
+            row["status"] = "unknown"
+        separate_metrics(row)
         row["nominal_reason"] = row.get("reason")
         row["reason"] = describe(row)
     if multi:
@@ -160,11 +201,13 @@ def evaluate_ranges(meshes, owners, source, bodies, distances, motions, rules, *
             rows.append(dict(
                 stage="motion_range", joint=j["name"], required=j["limits"], unit="mixed",
                 **rules[j["name"]], nominal_status=coverage, coverage=coverage, lower=None,
+                conditional_on_seating=geometry != "pass", geometry_status=geometry,
                 upper=None, full_turn=False, escape=None, axes=j["axes"],
                 status="fail" if coverage == "fail" else "unknown",
                 reason=f"Required coordinate box: {coverage}. Off-domain travel untested.",
                 scope="Rigid nominal coordinates only. No passive confinement evidence.",
             ))
+            separate_metrics(rows[-1])
         order = {k: i for i, k in enumerate(joints)}
         rows.sort(key=lambda r: order[r["joint"]])
     return rows
@@ -201,5 +244,6 @@ def include_replayed_travel(row, joint, result, file):
             hits[side] = dict(file=file, connector=connector, vertex=at, extra=extra,
                               travel=travel[at], status="fail", unit=row["unit"])
     if row.get("tree_overtravel"):
+        separate_metrics(row)
         row["status"] = "fail"
         row["reason"] = describe(row) + ". Replayed fixed-group overtravel at " + ", ".join(row["tree_overtravel"])

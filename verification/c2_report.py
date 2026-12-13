@@ -30,6 +30,9 @@ def report(out):
                 geometry=r["geometry"],
                 assembly=r["assembly"],
                 motion=j["motion"],
+                coverage=j.get("motion_range", {}).get("coverage", j["motion"]),
+                containment=j.get("motion_range", {}).get("containment", "unknown"),
+                conditional_on_seating=j.get("motion_range", {}).get("conditional_on_seating"),
                 range_status=j.get("motion_range", {}).get("status", "not_run"),
                 nominal_range=j.get("motion_range", {}).get("nominal_status", "not_run"),
                 range_reason=j.get("motion_range", {}).get("reason"),
@@ -84,7 +87,10 @@ def report(out):
             len(rr),
             sum(r["geometry"] == "pass" for r in rr),
             sum(
-                bool(r["joints"]) and all(j["motion"] == "pass" for j in r["joints"])
+                bool(r["joints"]) and all(
+                    j.get("motion_range", {}).get("coverage", j["motion"]) == "pass"
+                    for j in r["joints"]
+                )
                 for r in rr
             ),
             sum(r["assembly"] == "pass" for r in rr),
@@ -167,7 +173,7 @@ def report(out):
             if j["runs"]:
                 z = data(d / j["runs"][0]["path"])["fixed_group"]
                 if z.get("rest_issues"):
-                    reason = "严格零位检查未通过，布尔交集有数值残差 " + str(
+                    reason = "零位存在实体干涉或未决交集 " + str(
                         z["rest_issues"]
                     )
             text.append(

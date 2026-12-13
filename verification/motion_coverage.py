@@ -5,6 +5,8 @@ import trimesh
 
 from .finite_motion.coverage import coverage as coverage
 from .solids import path_check, unit
+from .endpoint_contact import translation_contact
+from .rotation_contact import rotation_contact
 from .finite_motion.search import group
 from .dof import MULTI, check_joint, validate_stages
 
@@ -68,6 +70,17 @@ def check_motion(meshes, owners, source, solids, distances, *, progress=None, su
                         extensions=((16, 4096), (18, 16384), (20, 65536)),
                         trace=trace,
                     )
+                    if state == "unknown":
+                        if j["type"] == "prismatic":
+                            proof = translation_contact(solids[a], solids[b], axis * lo, axis * hi)
+                        else:
+                            proof = rotation_contact(
+                                solids[a], solids[b], axis, pivot, lo, hi, distances
+                            )
+                        trace["contact_evidence"] = proof
+                        if proof["status"] in {"blocked", "clear"}:
+                            trace["initial_reason"] = trace.pop("reason", None)
+                            state, t = proof["status"], proof.get("fraction")
                     return state, t, trace
 
                 state, t, trace = distances.reuse(

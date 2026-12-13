@@ -8,6 +8,8 @@ def measurements(report):
     for row in report["checks"]:
         if row["stage"] != "motion_range":
             continue
+        motion = {k: row[k] for k in ("containment", "conditional_on_seating",
+                  "axial_limit_status", "coupled_containment") if k in row}
         if row.get("mode") == "multi_dof":
             results.append(
                 dict(
@@ -15,7 +17,7 @@ def measurements(report):
                     unit="mixed",
                     required=row["required"],
                     coordinate_units=row["coordinate_units"],
-                    coverage=row.get("coverage"),
+                    coverage=row.get("coverage"), **motion,
                     range_policy=row["mode"],
                     strict_status=row["status"],
                     ends={},
@@ -47,7 +49,7 @@ def measurements(report):
                 joint=row["joint"],
                 unit="deg" if row["unit"] == "rad" else "mm",
                 required=[convert(x) for x in row["required"]],
-                coverage=row.get("coverage"),
+                coverage=row.get("coverage"), **motion,
                 tolerance=[convert(x) for x in row["tolerance"]],
                 ends=ends,
                 range_policy=row["mode"],

@@ -4,6 +4,8 @@ import math
 import numpy as np
 import trimesh
 
+from .solids import intersection_state
+
 
 def screw_path(step, vertices):
     """Reverse installation from the exact seated mesh pose, including thread phase."""
@@ -54,7 +56,7 @@ def refine_pull(pull, screw, receiver, direction, lead):
 
     axis = unit(direction)
     start = screw ^ receiver
-    if start.status().name != "NoError" or start.volume() != 0:
+    if intersection_state(start) not in {"clear", "contact"}:
         return pull
     for fraction in (0.5, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875):
         travel = float(fraction * lead)

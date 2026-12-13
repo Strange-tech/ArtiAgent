@@ -60,7 +60,7 @@ def preflight_digest():
         "routes",
         "thread_motion",
         "connector_retention",
-        "motion_coverage", "dof", "../synthesis/dof",
+        "motion_coverage", "endpoint_contact", "rotation_contact", "dof", "../synthesis/dof",
         "motion_range", "range_axis", "range_escape", "independent",
         "solids",
         "contract",
@@ -203,7 +203,7 @@ def engine_digest():
             "inventory.py",
             "solids.py",
             "geometry.py",
-            "motion_coverage.py", "dof.py", "../synthesis/dof.py",
+            "motion_coverage.py", "endpoint_contact.py", "rotation_contact.py", "dof.py", "../synthesis/dof.py",
             "motion_range.py", "range_axis.py", "range_escape.py", "independent.py",
             "material.py",
             "assemblability.py",
@@ -361,6 +361,8 @@ def summarize(out):
     result = dict(
         status=status,
         range_status=combine(r["motion_range"]["status"] for r in rows),
+        coverage=combine(r["motion_range"]["coverage"] for r in rows),
+        containment={r["joint"]: r["motion_range"]["containment"] for r in rows},
         range_policy_origin=base["range_policy_origin"],
         geometry=base["geometry"],
         assembly=base["assembly"],
@@ -453,6 +455,7 @@ def full_check(work, report, *, visual=True):
     result = summarize(out)
     report["independent_c2"] = dict(
         directory=str(out), status=result["status"], joints=result["joints"],
+        coverage=result["coverage"], containment=result["containment"],
         range_status=result["range_status"], range_policy_origin=result["range_policy_origin"]
     )
     if visual:
@@ -479,6 +482,8 @@ def full_check(work, report, *, visual=True):
             check.update(joint["motion_range"])
     for item, joint in zip(details, result["joints"], strict=True):
         item["play_status"] = item["status"]
+        item["coverage"] = joint["motion_range"]["coverage"]
+        item["containment"] = joint["motion_range"]["containment"]
         item["range_status"] = joint["motion_range"]["status"]
         item["play_reason"] = item["reason"]
         if item["range_status"] != "pass":
@@ -486,6 +491,7 @@ def full_check(work, report, *, visual=True):
         item["status"] = combine([item["range_status"], item["prescribed"], item["play_status"]])
     return dict(
         stage="independent_c2",
+        coverage=result["coverage"], containment=result["containment"],
         range_status=result["range_status"],
         reason=" | ".join(x["joint"] + ": " + str(x["reason"]) for x in details if x["status"] != "pass"),
         status=combine(x["status"] for x in details),

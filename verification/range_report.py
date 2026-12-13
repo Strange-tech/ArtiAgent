@@ -29,6 +29,10 @@ def _record(out, model, row):
         unit="mixed" if multi else "deg" if angle else "mm", required_coordinates=coordinates,
         required_lower=scale(lo), required_upper=scale(hi),
         coverage=row.get("coverage", "unknown"), nominal_status=row.get("nominal_status", "unknown"),
+        containment=row.get("containment", "unknown"),
+        axial_limit_status=row.get("axial_limit_status", "unknown"),
+        coupled_containment=row.get("coupled_containment", "unknown"),
+        conditional_on_seating=row.get("conditional_on_seating", False),
         status=row.get("status", "unknown"), full_turn=bool(row.get("full_turn")),
         reason=row.get("reason") or "", evidence=quote((directory / "range.json").as_posix()),
     )
@@ -146,7 +150,9 @@ function update(){
        +(r.full_turn?' · 已验证整圈可达':''));
      plot(c,r,ends,fmt);
    }
-   add(c,'p','行程覆盖 '+status(r.coverage)+'　沿轴检查 '+status(r.nominal_status)+'　综合 '+status(r.status));
+   const labels={bounded:'两端有阻挡',unrestricted:'可持续越程',unknown:'未决',not_applicable:'不适用'};
+   add(c,'p','行程覆盖 '+status(r.coverage)+'　沿轴限位 '+labels[r.containment]+'　综合 '+status(r.status));
+   if(r.conditional_on_seating)add(c,'p','基于给定零件位置的条件测量。零位几何需单独核查。');
    let known=false,breach=false;
    const override=ends.length?$(r.unit).value:'';
    for(const e of ends){
@@ -203,6 +209,15 @@ def write_report(out, rows):
         values = (method, len(group), sum(r["coverage"] == "pass" for r in group),
                   sum(r["nominal_status"] == "pass" for r in group),
                   counts["pass"], counts["fail"], len(group) - counts["pass"] - counts["fail"])
+        lines.append("|" + "|".join(map(str, values)) + "|")
+    lines += ["", "## 有限关节的沿轴限位", "",
+              "|方法|有限关节|两端有阻挡|可持续越程|未决|已回放耦合越程|",
+              "|---|---:|---:|---:|---:|---:|"]
+    for method in dict.fromkeys(r["method"] for r in records):
+        bounds = [r for r in records if r["method"] == method and r["mode"] == "bounded"]
+        counts = Counter(r["containment"] for r in bounds)
+        values = (method, len(bounds), counts["bounded"], counts["unrestricted"], counts["unknown"],
+                  sum(r["coupled_containment"] == "witness" for r in bounds))
         lines.append("|" + "|".join(map(str, values)) + "|")
     lines += ["", "CSV 的 unit 列指定度或毫米。clear_extra 是已验证的沿轴额外行程，blocked_extra 是碰撞采样对应的额外行程，stop_extra 是解析接触上界，unrestricted 表示沿轴可持续运动，escape_extra 是已发现的耦合越界量。空值保留为未知或不适用。原始 JSON 角度使用弧度。",
               "", "沿轴碰撞无法排除绕行。有限搜索未找到越界路径仍可能漏检。结果假定零件已就位，不代表真实打印件、受力或正常使用表现。"]

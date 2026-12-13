@@ -37,6 +37,51 @@ def unit(raw):
     return v / np.linalg.norm(v)
 
 
+# Volume in mm³. This is a numerical guard for boolean residuals, never a
+# manufacturing clearance or a limit on permitted motion.
+VOLUME_EPS = 1e-7
+
+
+def _flat_component(piece):
+    """Recognise collapsed contact faces, even on an oblique support plane."""
+    points = piece.to_mesh64().vert_properties[:, :3]
+    if not len(points) or not np.isfinite(points).all():
+        return False
+    span = np.ptp(points, axis=0)
+    if np.min(span) == 0:
+        return True
+    # The tolerance below scales only with the arithmetic precision of the
+    # coordinates. A small but resolved 3D sliver is not evidence of contact.
+    eps = 32 * np.spacing(max(1., float(np.max(np.abs(points)))))
+    v = points - points[0]
+    edge = v[np.argmax(np.linalg.norm(v, axis=1))]
+    normals = np.cross(edge, v)
+    normal = normals[np.argmax(np.linalg.norm(normals, axis=1))]
+    length = np.linalg.norm(normal)
+    if length <= eps * np.linalg.norm(edge):
+        return True
+    return bool(np.max(np.abs(v @ normal)) <= eps * length)
+
+
+def intersection_state(cut):
+    """Classify a rest-pose Boolean without treating a tiny volume as a gap."""
+    if cut.status() != md.Error.NoError:
+        return "unknown"
+    if cut.is_empty():
+        return "clear"
+    volume = float(cut.volume())
+    if not np.isfinite(volume) or volume < -VOLUME_EPS:
+        return "unknown"
+    if volume > VOLUME_EPS:
+        return "penetration"
+    pieces = cut.decompose()
+    if pieces and all(_flat_component(piece) for piece in pieces):
+        return "contact"
+    # Check small positive intersections independently of flat cancellation
+    # artifacts. Ambiguous 3D remnants must never certify a clear path.
+    return "unknown"
+
+
 def overlap(a, b):
     return max(0.0, (a ^ b).volume())
 

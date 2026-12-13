@@ -158,6 +158,10 @@ class _Axis:
         if tol is not None:
             cuts.update([min(length, tol), min(length, tol+resolution)])
             cuts.update(length/2**k for k in range(1, 11))
+            # Probe immediately outside a touching stop. A collision gives
+            # an upper bracket, never an assertion of exactly zero overrun.
+            if self.slide:
+                cuts.add(min(length, resolution / 10))
         for t in sorted(cuts):
             if t > 0 and (block is None or t < block):
                 room(t)
@@ -270,13 +274,24 @@ def check_range(meshes, owners, source, bodies, distances, motions, policies=Non
                     or mode not in ("bounded", "continuous", "coverage_only")
                     or (mode == "continuous") != (kind == "continuous")):
                 raise ValueError("Invalid joint kind or range mode")
-            if missing or issues:
-                row.update(reason="missing_parts" if missing else "ambiguous_or_invalid_rest",
-                           rest_issues=issues)
+            if missing:
+                row["reason"] = "missing_parts"
                 continue
             moving = _group(j, source["joints"], owners)
-            axis = _Axis(j, moving, meshes, bodies, distances, refine)
             row["moving"] = sorted(moving)
+            # Only a pair straddling the moving-group boundary changes its
+            # relative pose. Preserve any internal conflicts as assembly evidence.
+            internal, crossing = [], []
+            for issue in issues:
+                a, b = issue["parts"]
+                (crossing if (a in moving) != (b in moving) else internal).append(issue)
+            if internal:
+                row["internal_rest_issues"] = internal
+                row["conditional_on_seating"] = True
+            if crossing:
+                row.update(reason="ambiguous_or_invalid_rest", rest_issues=crossing)
+                continue
+            axis = _Axis(j, moving, meshes, bodies, distances, refine)
             cov, approach = axis.coverage(lo, hi, known.get(name), mode == "continuous")
             row.update(coverage=cov, coverage_sweeps=approach, status=cov,
                        full_turn=kind != "prismatic" and cov == "pass" and
@@ -300,7 +315,9 @@ def check_range(meshes, owners, source, bodies, distances, motions, policies=Non
                         side.update(status="fail", reason="reachable_full_turn",
                                     unrestricted=True, blocked_extra=None,
                                     blocking_pair=None, stop_extra=None)
-                        side["clear_extra"] = side["tolerance"] + math.tau
+                        # Repeat a proven period, independent of where the
+                        # frozen stop tolerance happens to fall.
+                        side["clear_extra"] = math.tau * (1 + math.floor(side["tolerance"] / math.tau))
                         side["replay"] = [0., side["limit"], side["limit"] + sign*side["clear_extra"]]
                 states = (lower["status"], upper["status"])
                 row["status"] = ("fail" if "fail" in states else
@@ -309,5 +326,6 @@ def check_range(meshes, owners, source, bodies, distances, motions, policies=Non
                 row["reason"] = "prescribed_path_blocked" if cov == "fail" else "coverage_unresolved"
             row["distance_queries"] = axis.queries
         except (KeyError, TypeError, ValueError, IndexError, ArithmeticError, RuntimeError) as exc:
-            row.update(status="unknown", coverage="unknown", reason=str(exc))
+            # Endpoint analysis can be unresolved even after coverage was proved.
+            row.update(status="unknown", reason=str(exc))
     return rows

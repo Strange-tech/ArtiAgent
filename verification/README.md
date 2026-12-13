@@ -70,7 +70,11 @@ python main.py c2-evaluate "$B" --robustness --fine --output "$R/check"
 
 | 先看哪项 | 要回答的问题 |
 |---|---|
-| `coverage` | 从装好后的零位出发，能否沿规定轴连续走完整个输入区间？ |
+| `coverage` | Motion Coverage。运动件从给定位置出发，能否连续覆盖目标区间？连续转轴需走满一圈。 |
+| `containment` | Motion Containment。沿规定轴，`bounded` 表示两端均有阻挡证据，`unrestricted` 表示存在无界方向或可反复转满整圈。连续转轴不评端点。 |
+| `conditional_on_seating` | 为真时，存在零位几何问题。运动测量以模型中的位置为条件，不能当成装配证据。 |
+| `axial_limit_status` | 根据冻结合同中的逐端公差给出的沿轴判断。两个止挡存在时仍可能离目标位置很远。 |
+| `coupled_containment` | 原分组下 `witness` 表示已复现绕行越程，`unknown` 表示搜索未能决定，`not_run` 表示未进行搜索。 |
 | `lower`、`upper` | 到达端点后，还能沿同一轴多走多少？哪一对零件发生干涉？ |
 | `nominal_status` | 只允许沿轴运动、保持原零件分组时，行程和两端是否都满足要求？ |
 | `escape` | 侧移、倾斜或组合运动能否绕过挡块？ |
@@ -118,6 +122,16 @@ python -m verification.range_audit outputs/c1-rerun-ihFp3NaC --output outputs/ra
 可在命令末尾加 `--rotation-deg 1 2 --slide-mm 0.2 0.4`，同时换一个输出目录。这会为本轮复查统一覆盖相应有限关节的端点公差。原合同和模型不变。此命令只检查静态几何、规定行程与限位绕行，不需要重新生成模型。完整独立验证仍用下文的 `c2-audit` 或 `c2-compare`。
 
 打开输出目录的 `index.html` 查看各端点。页面调节公差只会重新解读已有证据。要按新公差重新搜索，须另跑一次。汇总见 `ranges.csv`、`ranges.json`，单件路径见各子目录的 `range.json`。完整三组对照把行程图放在 `ranges/index.html`。
+
+### 接触与证据范围
+
+零位布尔交集的体积残差需结合厚度判断。[solids.py](solids.py) 仅在交集退化为无厚度接触面时接受微小残差，不能确定的立体交集保留未决。同一运动组内的静态干涉单列在 `internal_rest_issues`。跨组穿透、损坏或缺失的必需零件仍会阻止确认可达性。几何和装配报告独立保留。
+
+先对规定路径做自适应间隙检查。对未决的平移，[endpoint_contact.py](endpoint_contact.py) 用三角形分离轴计算相交时间窗，要求区间内部没有边界接触，且中间姿态不存在包含。旋转的孤立端点接触由 [rotation_contact.py](rotation_contact.py) 尝试用支持平面证明，剩余角度仍须通过连续扫掠。持续摩擦贴合、无法证明的内段、预算耗尽都可能未决。接触端点以外仍须另作越程检查。
+
+### 复验已有模型
+
+`python -m verification.replay_motion manifest.json reports --jobs 4` 读取冻结的装配坐标 STL，按同一输入合同复验几何、行程、两端限位、绕行和装配路径。可用 `--cases` 选择标签或单个 ID。清单字段见 [replay_motion.py](replay_motion.py)。输出保留文件指纹，拒绝覆盖旧报告，不执行建模源代码。共印无后装步骤不代表已验证首次活动。此入口不重跑切片或动力学。
 
 ### 如何读一个端点
 

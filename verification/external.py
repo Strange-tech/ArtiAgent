@@ -92,6 +92,10 @@ def categories(report, measured=None):
     groups["assemblability"]["route"] = _select(report.get("fabrication_route", {}),
                                                "mode status unresolved")
     motion = groups["motion_range_fidelity"]
+    motion["by_joint"] = [
+        _select(row, "joint coverage containment axial_limit_status coupled_containment conditional_on_seating")
+        for row in report.get("checks", []) if row.get("stage") == "motion_range"
+    ]
     dynamics = data.get("dynamics" if offline else "physical_simulation", {})
     if dynamics:
         motion["driven"] = _select(dynamics, "status reason summary cycles bidirectional")
