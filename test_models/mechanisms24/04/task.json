@@ -1,0 +1,13 @@
+{
+  "name": "\u9501\u7d27\u5f0f\u89d2\u5c3a",
+  "use": "\u677e\u5f00\u8f6c\u8f74\u87ba\u4e1d\uff0c\u5c06\u5f00\u69fd\u5c3a\u7247\u8d34\u5408\u5de5\u4ef6\uff0c\u518d\u62e7\u7d27\u5e76\u8f6c\u79fb\u5939\u89d2\u3002",
+  "eye": [
+    0.33,
+    -1.1,
+    1.58
+  ],
+  "limits": [
+    0,
+    120
+  ]
+}

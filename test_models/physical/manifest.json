@@ -1,0 +1,1515 @@
+{
+  "format_version": 1,
+  "length_unit": "mm",
+  "pose": "assembly",
+  "assemblies": 60,
+  "stl_files": 191,
+  "models": [
+    {
+      "dir": "blender14/native/01",
+      "label": "旅行翻盖瓶",
+      "parts": [
+        {
+          "path": "blender14/native/01/cap.stl",
+          "sha256": "b9211f6473b15562a0aa8c2890f8b2259fa4e6060d48ab99b68c7e4b97356946",
+          "bytes": 162884,
+          "owner": "cap"
+        },
+        {
+          "path": "blender14/native/01/flask.stl",
+          "sha256": "24bea3f980cef3192d00f4b0172f32de66900410bcd7cdb58584b452f63616ab",
+          "bytes": 225784,
+          "owner": "flask"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/02",
+      "label": "刻度旋钮",
+      "parts": [
+        {
+          "path": "blender14/native/02/base.stl",
+          "sha256": "273b37daa61800f7f0a00e855d8004e14940e4c9c2de144dc5b2d0880e2d5852",
+          "bytes": 161084,
+          "owner": "housing"
+        },
+        {
+          "path": "blender14/native/02/keeper.stl",
+          "sha256": "42251221a76a367a1def0d2b1f48d98c09785955f1a06c8ba8525f213534bcac",
+          "bytes": 1672084,
+          "owner": "dial"
+        },
+        {
+          "path": "blender14/native/02/rotor.stl",
+          "sha256": "2eaf2315dd3377284fc1d0114915b5d95c5c3faf4514e17f22aa5a4e0edec436",
+          "bytes": 1836384,
+          "owner": "dial"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/03",
+      "label": "俯仰小风扇",
+      "parts": [
+        {
+          "path": "blender14/native/03/head.stl",
+          "sha256": "4730f64de009dcda720bf68de8d953014538265bec0e7a778cf00bdfab84c2ca",
+          "bytes": 3317084,
+          "owner": "head"
+        },
+        {
+          "path": "blender14/native/03/left.stl",
+          "sha256": "0eb4629e56b16bbbc6679a67ec2359fd3727672ec7e75c993cc5497d3e5f67be",
+          "bytes": 1484684,
+          "owner": "head"
+        },
+        {
+          "path": "blender14/native/03/right.stl",
+          "sha256": "f4764598f1f3d6edaca3945d9720c9ea32a183eefa79e5b64ca2064a1f969f8a",
+          "bytes": 1484684,
+          "owner": "head"
+        },
+        {
+          "path": "blender14/native/03/stand.stl",
+          "sha256": "63ac7ba53757d8d9302dd958c579675daab3fdf074bf2a3c5019ab5c0b9afabd",
+          "bytes": 387284,
+          "owner": "stand"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/04",
+      "label": "三辐手轮",
+      "parts": [
+        {
+          "path": "blender14/native/04/axle.stl",
+          "sha256": "6efa53a95df6d61cdb14450c2fa70e6e21a54a4e088c2ac429584c0970c975f4",
+          "bytes": 1468684,
+          "owner": "stand"
+        },
+        {
+          "path": "blender14/native/04/base.stl",
+          "sha256": "47d04b0c380dfb122147b0091fde38a85486bfc0a33cabf52d1bc37cc68a5d66",
+          "bytes": 1953384,
+          "owner": "stand"
+        },
+        {
+          "path": "blender14/native/04/crank.stl",
+          "sha256": "13228f8dcac0020dda283243e995a724e933f8d7c4ac54993359d3ea8b158e58",
+          "bytes": 274984,
+          "owner": "wheel"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/05",
+      "label": "折叠手机支架",
+      "parts": [
+        {
+          "path": "blender14/native/05/frame.stl",
+          "sha256": "7a2127d7c9f49c1939ca1c495ddd73c33cf2f2c100cd79ec08f5ea25c808f70e",
+          "bytes": 151384,
+          "owner": "cradle"
+        },
+        {
+          "path": "blender14/native/05/leg.stl",
+          "sha256": "79b0669853cb7f584617b42195d84cf5906cbf99cad6974c65a09a7d4694ade7",
+          "bytes": 73784,
+          "owner": "kickstand"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/06",
+      "label": "桌面收纳抽屉",
+      "parts": [
+        {
+          "path": "blender14/native/06/drawer.stl",
+          "sha256": "b73ee18a7fdbb7d3ef299a5f1fc045e3617d8104cc847cfcb35102ed9d55dce4",
+          "bytes": 123384,
+          "owner": "tray"
+        },
+        {
+          "path": "blender14/native/06/housing.stl",
+          "sha256": "a56a99bf0883f72ef88a88daade8d5860177b9787cd30adcd64fd096e8054ad3",
+          "bytes": 46884,
+          "owner": "case"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/07",
+      "label": "双关节阅读灯",
+      "parts": [
+        {
+          "path": "blender14/native/07/arm.stl",
+          "sha256": "13151699ead5090aefd6474406ea3dfdc8210ca4301eb74b04808d23e8729983",
+          "bytes": 269084,
+          "owner": "arm"
+        },
+        {
+          "path": "blender14/native/07/base.stl",
+          "sha256": "3ff5ac03028b9f3f713b6c87de0cd68fecd123cd5585d63bd77283439f3a08c6",
+          "bytes": 343284,
+          "owner": "base"
+        },
+        {
+          "path": "blender14/native/07/head.stl",
+          "sha256": "05bb01812e6d2576e727105a9d7a512ed794ea05c6cfee141cb431f855317731",
+          "bytes": 421884,
+          "owner": "head"
+        },
+        {
+          "path": "blender14/native/07/lower.stl",
+          "sha256": "5e54370ee16dad1266d2ceeb4626684d1113a72f9efd84cdeb8277f866c49ce5",
+          "bytes": 240984,
+          "owner": "base"
+        },
+        {
+          "path": "blender14/native/07/upper.stl",
+          "sha256": "e9698aee13b9e863c72377117697b1d13f2db86f00feada487a12a6c3adbf1be",
+          "bytes": 240084,
+          "owner": "head"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/08",
+      "label": "星芒随身镜",
+      "parts": [
+        {
+          "path": "blender14/native/08/base.stl",
+          "sha256": "fb18b96f8fb795c3403209b33811f3cc69febe4fbb42a470517ce7a9c1fd6cca",
+          "bytes": 212984,
+          "owner": "tray"
+        },
+        {
+          "path": "blender14/native/08/lid.stl",
+          "sha256": "988b0fc862db2f58be0535585129a694a4a1ef25bab8e29230c3f7fa4df1ad7f",
+          "bytes": 214684,
+          "owner": "cover"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/09",
+      "label": "桌面卷带轮",
+      "parts": [
+        {
+          "path": "blender14/native/09/frame.stl",
+          "sha256": "8fc1520f1f16fb8baa72714d963c2ec47794564fc5eada67acbb3fc6b3e4547a",
+          "bytes": 132484,
+          "owner": "stand"
+        },
+        {
+          "path": "blender14/native/09/retainer.stl",
+          "sha256": "f5aec91f0015df3bc8a7449c658cfa028a2453dbbf03ed06deafdfd4dd7baa7a",
+          "bytes": 969484,
+          "owner": "spool"
+        },
+        {
+          "path": "blender14/native/09/wheel.stl",
+          "sha256": "98510922563328632be1a57eea114fe72fb0d39ba1eea1e1eb9f4d6ab1ba4714",
+          "bytes": 1302584,
+          "owner": "spool"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/10",
+      "label": "滑盖水彩盘",
+      "parts": [
+        {
+          "path": "blender14/native/10/cover.stl",
+          "sha256": "dbb15b8bb15ac17e193cc49024b1544dc7336ed6c92988b3b2cd0379ead6ba43",
+          "bytes": 774584,
+          "owner": "lid"
+        },
+        {
+          "path": "blender14/native/10/stop.stl",
+          "sha256": "189e319385ef3192be505a40acbbe2a2e5ffe4e3a2a6866b4ae46e417c9052a9",
+          "bytes": 661384,
+          "owner": "lid"
+        },
+        {
+          "path": "blender14/native/10/tray.stl",
+          "sha256": "f8a8063afc029549afb6a3839112c375c45a25a8ca2c1eff3f768c2b6b99ed84",
+          "bytes": 161284,
+          "owner": "palette"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/11",
+      "label": "弧形刻度指针",
+      "parts": [
+        {
+          "path": "blender14/native/11/cap.stl",
+          "sha256": "34fb0eb366835d6e372970017fe52e5c5ed065256339e60003a8322bdd98baef",
+          "bytes": 2103484,
+          "owner": "dial"
+        },
+        {
+          "path": "blender14/native/11/dial.stl",
+          "sha256": "2b4ee67a9698e8ba4af0c38d67562067a803ad81a8fa3ffb5503cc27b6e5aebf",
+          "bytes": 2622084,
+          "owner": "dial"
+        },
+        {
+          "path": "blender14/native/11/needle.stl",
+          "sha256": "48cb52b5eae7a917f9073ccd49f5ac52a5dd7675de6448625040df51c5797c44",
+          "bytes": 144484,
+          "owner": "pointer"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/12",
+      "label": "翻盖名片盒",
+      "parts": [
+        {
+          "path": "blender14/native/12/lid.stl",
+          "sha256": "f38ef52ae785f8716b9adef913ba03b944dab96cc40ac244aed46496f904b8a2",
+          "bytes": 138184,
+          "owner": "lid"
+        },
+        {
+          "path": "blender14/native/12/tray.stl",
+          "sha256": "27f74f53d8e3b8be0220c1bf123da101d960cc8a7135afa4aa57186eaa5a805d",
+          "bytes": 170584,
+          "owner": "tray"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/13",
+      "label": "直线标尺游标",
+      "parts": [
+        {
+          "path": "blender14/native/13/cursor.stl",
+          "sha256": "efd5a038db269e81140fb7c53dcfc106201d33e7e53cdc28979ad2a0652f11af",
+          "bytes": 18484,
+          "owner": "cursor"
+        },
+        {
+          "path": "blender14/native/13/ruler.stl",
+          "sha256": "0abaa0a4b500250b627fa0de6e983798bc24ab3699a9104d6a302611d743c6e2",
+          "bytes": 60084,
+          "owner": "ruler"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/native/14",
+      "label": "桌面线轴",
+      "parts": [
+        {
+          "path": "blender14/native/14/cap.stl",
+          "sha256": "56f20860dea2c6aaacb25fefea3208706e8fa5400540575cf653b76a40601949",
+          "bytes": 4667284,
+          "owner": "foot"
+        },
+        {
+          "path": "blender14/native/14/foot.stl",
+          "sha256": "d86c3f80c9fc543fe3466c81588cb7ecfaa8e70a38e086c51effa6cd751aba27",
+          "bytes": 4841684,
+          "owner": "foot"
+        },
+        {
+          "path": "blender14/native/14/spool.stl",
+          "sha256": "806f37fd3123c9f8f7d43ba3c05fdeb080f4336007afab5087d56e0e9f08b607",
+          "bytes": 266884,
+          "owner": "spool"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/01",
+      "label": "旅行翻盖瓶",
+      "parts": [
+        {
+          "path": "blender14/ours/01/cap.stl",
+          "sha256": "481ef9b51683612b516ef165a9271f3025af0665d777c08a73c32103d4f439b2",
+          "bytes": 159184,
+          "owner": "cap"
+        },
+        {
+          "path": "blender14/ours/01/flask.stl",
+          "sha256": "0e38521bf9d5f7154d9bd93eda31ca43b10de91bdfeb7480d4dafbd4becca124",
+          "bytes": 240884,
+          "owner": "flask"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/02",
+      "label": "刻度旋钮",
+      "parts": [
+        {
+          "path": "blender14/ours/02/dial.stl",
+          "sha256": "1f274ed49dca87e547e3ce19f7fc9a07bf3251ff230486afe947620a6fc0adaa",
+          "bytes": 125384,
+          "owner": "dial"
+        },
+        {
+          "path": "blender14/ours/02/housing.stl",
+          "sha256": "d7f919e1293cb83f15449be66821b2cd53c288cab3b64f12bb44833a6ae2f9c3",
+          "bytes": 153284,
+          "owner": "housing"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/03",
+      "label": "俯仰小风扇",
+      "parts": [
+        {
+          "path": "blender14/ours/03/head.stl",
+          "sha256": "14335e0c6971f5e2db0a3a23cd228b422f52831ba72db67cee8bcf8a33cb0583",
+          "bytes": 1149884,
+          "owner": "head"
+        },
+        {
+          "path": "blender14/ours/03/left.stl",
+          "sha256": "0c0c045e756b7f3d2519ccd5f7bd5cf7de21e2889c4c840326c86d2b4f6a867a",
+          "bytes": 380684,
+          "owner": "head"
+        },
+        {
+          "path": "blender14/ours/03/right.stl",
+          "sha256": "e45a5829ffe8597681f1db7d574165ed0cad6b5d5842dd12006230d235cb006d",
+          "bytes": 380684,
+          "owner": "head"
+        },
+        {
+          "path": "blender14/ours/03/stand.stl",
+          "sha256": "60a10ae8f60a0ca7bf6eb35a683db1defc107efb9c85782893b165fdb759248c",
+          "bytes": 242184,
+          "owner": "stand"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/04",
+      "label": "三辐手轮",
+      "parts": [
+        {
+          "path": "blender14/ours/04/stand.stl",
+          "sha256": "4f1bdc0e67a6f23968b5f35b188d0d4f5b85ef6797ab7a06c75bd0230f590180",
+          "bytes": 168184,
+          "owner": "stand"
+        },
+        {
+          "path": "blender14/ours/04/wheel.stl",
+          "sha256": "36cdbc26e66e606f3135ab50fafd5e342c1923f5c2aca77b6e977b89ec719b33",
+          "bytes": 298184,
+          "owner": "wheel"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/05",
+      "label": "折叠手机支架",
+      "parts": [
+        {
+          "path": "blender14/ours/05/frame.stl",
+          "sha256": "086171d7df536060120fdefc126f897da33047277c89bf286a32a7da9a30a955",
+          "bytes": 171684,
+          "owner": "cradle"
+        },
+        {
+          "path": "blender14/ours/05/leg.stl",
+          "sha256": "433f0e537f6672496df729c1c200110649c2d857dc331b37cb46367a60ea2435",
+          "bytes": 70184,
+          "owner": "kickstand"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/06",
+      "label": "桌面收纳抽屉",
+      "parts": [
+        {
+          "path": "blender14/ours/06/case.stl",
+          "sha256": "287d6f0a29480fb589b11f5d9994de14b7515a928d96371d0897e880b7509abe",
+          "bytes": 40684,
+          "owner": "case"
+        },
+        {
+          "path": "blender14/ours/06/tray.stl",
+          "sha256": "2a7e21124afc04c66ee9c79e2c96016df6d76ea928a53f5fe20e0b2b91770eda",
+          "bytes": 129984,
+          "owner": "tray"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/07",
+      "label": "双关节阅读灯",
+      "parts": [
+        {
+          "path": "blender14/ours/07/arm.stl",
+          "sha256": "17462250c4abc626a02b498f9deb7acfd4f3e1acf16f4f72fe2b953646504841",
+          "bytes": 233684,
+          "owner": "arm"
+        },
+        {
+          "path": "blender14/ours/07/base.stl",
+          "sha256": "f6371f03ff848ed48e7c91ef7e9107de386a57618595272dac7460f080c234d2",
+          "bytes": 481484,
+          "owner": "base"
+        },
+        {
+          "path": "blender14/ours/07/head.stl",
+          "sha256": "b30d58b4c1867d859974835e5ba60a3dec1218e38eee26ea251b19e56f444d04",
+          "bytes": 560284,
+          "owner": "head"
+        },
+        {
+          "path": "blender14/ours/07/lower.stl",
+          "sha256": "f13b82494a6fb63cfc3a22d30b156f2bf866ea6eacb8bebc427e77ad4f4b1179",
+          "bytes": 311884,
+          "owner": "base"
+        },
+        {
+          "path": "blender14/ours/07/upper.stl",
+          "sha256": "abffd0dcce49bedc4616ab125c8b19291d292d160005570b2b9b21bec34f8b42",
+          "bytes": 311884,
+          "owner": "head"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/08",
+      "label": "星芒随身镜",
+      "parts": [
+        {
+          "path": "blender14/ours/08/cover.stl",
+          "sha256": "bb95f0aa69f069924f5f40d06a5c8983d884e4f5422e8cf8063f06f5c7dfcec7",
+          "bytes": 230184,
+          "owner": "cover"
+        },
+        {
+          "path": "blender14/ours/08/tray.stl",
+          "sha256": "50908838ad11680ab4c7f902427654f4c8f6b035f7013e6b950210683c2a3cf5",
+          "bytes": 222784,
+          "owner": "tray"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/09",
+      "label": "桌面卷带轮",
+      "parts": [
+        {
+          "path": "blender14/ours/09/spool.stl",
+          "sha256": "79730b2376f0f9f6ad886cbe46c83ae98a1a6e5d7daf258fcfb0b028a9d0e425",
+          "bytes": 336684,
+          "owner": "spool"
+        },
+        {
+          "path": "blender14/ours/09/stand.stl",
+          "sha256": "951e6cd2b7f40a0053c0fc2d279823da1c8f4c6a1e907c353c676f84b580ec40",
+          "bytes": 93784,
+          "owner": "stand"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/10",
+      "label": "滑盖水彩盘",
+      "parts": [
+        {
+          "path": "blender14/ours/10/cover.stl",
+          "sha256": "4082e12b251376210adb175310cfbb959d07a8a95cedecd5051ef281f7fa1ee7",
+          "bytes": 120084,
+          "owner": "lid"
+        },
+        {
+          "path": "blender14/ours/10/tray.stl",
+          "sha256": "a7a65fe97b44674dcbd4c3b41f6d526032b6eb2681b9bd09aa07e8031ce6e967",
+          "bytes": 164084,
+          "owner": "palette"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/11",
+      "label": "弧形刻度指针",
+      "parts": [
+        {
+          "path": "blender14/ours/11/dial.stl",
+          "sha256": "da218b3503dae3bd96fab161c9d2a488a98a8ee1c7a79ed3107bb1d6e049ec23",
+          "bytes": 296284,
+          "owner": "dial"
+        },
+        {
+          "path": "blender14/ours/11/pointer.stl",
+          "sha256": "22d1eb11e0868c0a7f6f1ae5359804dc112cd005b0f9e6034a3d3fe6c59b3372",
+          "bytes": 177884,
+          "owner": "pointer"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/12",
+      "label": "翻盖名片盒",
+      "parts": [
+        {
+          "path": "blender14/ours/12/lid.stl",
+          "sha256": "f5e5024ed5740334579be8cfc9c853dce99a71616d5fd9057015d88771ef87c9",
+          "bytes": 81184,
+          "owner": "lid"
+        },
+        {
+          "path": "blender14/ours/12/tray.stl",
+          "sha256": "4081cf6cb5545c2be841f723e63f816f29cb7c9441f2f5b316684f2a958a9167",
+          "bytes": 112784,
+          "owner": "tray"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/13",
+      "label": "直线标尺游标",
+      "parts": [
+        {
+          "path": "blender14/ours/13/cursor.stl",
+          "sha256": "2aec70e02fd297f3167dfbee7f787d420f37c6af69ea3dce4fe6d7389a5d9632",
+          "bytes": 19884,
+          "owner": "cursor"
+        },
+        {
+          "path": "blender14/ours/13/ruler.stl",
+          "sha256": "6d3aed3b2b1f52db1364e1ece409687e61df2743665d60decaa4cf8c18b82240",
+          "bytes": 60484,
+          "owner": "ruler"
+        }
+      ]
+    },
+    {
+      "dir": "blender14/ours/14",
+      "label": "桌面线轴",
+      "parts": [
+        {
+          "path": "blender14/ours/14/foot.stl",
+          "sha256": "7edc3b8cbda96e954e14648f98f3b6e1798d5cfa931bf3dd32107f149a94049b",
+          "bytes": 118484,
+          "owner": "foot"
+        },
+        {
+          "path": "blender14/ours/14/spool.stl",
+          "sha256": "59fe490c1691c364ee660c9275423ec36679df3c18d5c508641a6c93020e2bec",
+          "bytes": 246484,
+          "owner": "spool"
+        }
+      ]
+    },
+    {
+      "dir": "gear/12",
+      "label": "分度旋钮试件",
+      "parts": [
+        {
+          "path": "gear/12/IndexBase.stl",
+          "sha256": "46e32ee340ef9f5e4d40ab7f17c24c5ad0ae67c627148f552faa2b2f94d266a7",
+          "bytes": 82384,
+          "owner": "IndexBase"
+        },
+        {
+          "path": "gear/12/IndexWheel.stl",
+          "sha256": "f79c2d68f454be0da8cbb6d68be7c1db5c84916e5df86ff5759cf6f911ec6e05",
+          "bytes": 52984,
+          "owner": "IndexWheel"
+        }
+      ]
+    },
+    {
+      "dir": "gear/14",
+      "label": "棘轮试件",
+      "parts": [
+        {
+          "path": "gear/14/RatchetBase.stl",
+          "sha256": "b4791a1c25726041e112cdefa58489096442eb814c8f567d42c771d363704e76",
+          "bytes": 101584,
+          "owner": "RatchetBase"
+        },
+        {
+          "path": "gear/14/RatchetWheel.stl",
+          "sha256": "6bdb448b7c015dfcd36e8fca13c87fd22242fa27a579482fc10f3dc647fe4fed",
+          "bytes": 75284,
+          "owner": "RatchetWheel"
+        }
+      ]
+    },
+    {
+      "dir": "lamp07/C",
+      "label": "圆筒阅读灯 · 分件",
+      "parts": [
+        {
+          "path": "lamp07/C/arm.stl",
+          "sha256": "d16a434efa1b15c8014fd48c69f353141dc95d5b234871a6e1b556f73c5d985b",
+          "bytes": 222184,
+          "owner": "arm"
+        },
+        {
+          "path": "lamp07/C/base.stl",
+          "sha256": "d641fe790988fa86e149a33af733a153876d9a38685761e1d41ebfda9224744a",
+          "bytes": 2028084,
+          "owner": "base"
+        },
+        {
+          "path": "lamp07/C/head.stl",
+          "sha256": "0e9c9a7f29fc588d9f216825aa3be6d983af9df92b1d22bd27878db9805311d5",
+          "bytes": 1860884,
+          "owner": "head"
+        },
+        {
+          "path": "lamp07/C/lower.stl",
+          "sha256": "e22e96d254800d0518cb26f60949214c7ee12243b38e6e8cc850e359621c487d",
+          "bytes": 1679884,
+          "owner": "base"
+        },
+        {
+          "path": "lamp07/C/upper.stl",
+          "sha256": "fa5420cf441d7d4e923308de21251be3a3a34d8e53dc02de37829fadaefe77bc",
+          "bytes": 1679884,
+          "owner": "head"
+        }
+      ]
+    },
+    {
+      "dir": "lamp07/P",
+      "label": "圆筒阅读灯 · 底座与灯臂共印",
+      "parts": [
+        {
+          "path": "lamp07/P/arm.stl",
+          "sha256": "086172a9fb583649aa218254dfd2756234e79a216a233f6a2aab455702058f7a",
+          "bytes": 267784,
+          "owner": "arm"
+        },
+        {
+          "path": "lamp07/P/base.stl",
+          "sha256": "30900c91651eaea2e57f9576b0a811d10b605d4c3c85e572157dccfb60485fb3",
+          "bytes": 2108384,
+          "owner": "base"
+        },
+        {
+          "path": "lamp07/P/head.stl",
+          "sha256": "0e9c9a7f29fc588d9f216825aa3be6d983af9df92b1d22bd27878db9805311d5",
+          "bytes": 1860884,
+          "owner": "head"
+        },
+        {
+          "path": "lamp07/P/lower.stl",
+          "sha256": "e22e96d254800d0518cb26f60949214c7ee12243b38e6e8cc850e359621c487d",
+          "bytes": 1679884,
+          "owner": "base"
+        },
+        {
+          "path": "lamp07/P/upper.stl",
+          "sha256": "fa5420cf441d7d4e923308de21251be3a3a34d8e53dc02de37829fadaefe77bc",
+          "bytes": 1679884,
+          "owner": "head"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/01",
+      "label": "双联相框",
+      "parts": [
+        {
+          "path": "mechanisms24/01/frame.stl",
+          "sha256": "ffbe9a65370e5538bd73983a77abb4ed535a9ad6f8d69fc84dcee7d424abfcc8",
+          "bytes": 158984,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/01/leaf.stl",
+          "sha256": "d50c36d3baa1f533ab6b35d39fe4be1298ba1afc2b19491a46cff479801b4ae8",
+          "bytes": 114784,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/02",
+      "label": "折叠旅行梳",
+      "parts": [
+        {
+          "path": "mechanisms24/02/frame.stl",
+          "sha256": "5aa8b682e7641880b5e4504c6d90699aa35a78b9306e0f890f57f0b6018625e5",
+          "bytes": 194584,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/02/keeper.stl",
+          "sha256": "5c3d59f7adee137cca56db65b51c9441cc274492d7d9957f369eac036138259c",
+          "bytes": 16084,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/02/leaf.stl",
+          "sha256": "cc343e91335c8bdd927ad5cbb5e30dad8953639db73c838312c8fe56b35ce197",
+          "bytes": 203884,
+          "owner": "tip"
+        },
+        {
+          "path": "mechanisms24/02/pin.stl",
+          "sha256": "641d6c467ca188fd5e4e6708069c98cf08dac7d11c8b802fdfd5d8fa8e164db0",
+          "bytes": 95884,
+          "owner": "base"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/03",
+      "label": "翻折行李牌",
+      "parts": [
+        {
+          "path": "mechanisms24/03/base.stl",
+          "sha256": "754bff2e162738c94be278f63199bce5d5fbaddc8c4ad7d3e69860a696c6f4a7",
+          "bytes": 60684,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/03/film.stl",
+          "sha256": "aac6f77194f12ed62e5f1e08c2eb515848b222acce19864e803ec18f5582786f",
+          "bytes": 3884,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/03/tip.stl",
+          "sha256": "eaf948cef4e3fcf31262fedd00b7a6103d80b1ca36902e37e2ff72e84102e386",
+          "bytes": 77884,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/04",
+      "label": "锁紧式角尺",
+      "parts": [
+        {
+          "path": "mechanisms24/04/bolt.stl",
+          "sha256": "642ff32a1229747b948bdfe3b00739a3c94c4cff94b9634c36a8cb5cb00d8baa",
+          "bytes": 575884,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/04/frame.stl",
+          "sha256": "aea43280330a4c96a621c92a2fe7a4234c83b91f11cfd9133319670ce6892477",
+          "bytes": 679484,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/04/leaf.stl",
+          "sha256": "fbf52c7667e14c33c30eeabfb37e66a9a667f65a182badfad924694f32a738b2",
+          "bytes": 92884,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/05",
+      "label": "摇头兔公仔",
+      "parts": [
+        {
+          "path": "mechanisms24/05/body.stl",
+          "sha256": "1146030018961347aed9ad4b3e8abd57cb58547d1bed8f36e7224cc6a57f0820",
+          "bytes": 663384,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/05/head.stl",
+          "sha256": "c36aa5b34a4f6e4db946c6e3ac03b591a6158928a45bc5d3bb6924cd552b0417",
+          "bytes": 853184,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/06",
+      "label": "运动相机云台",
+      "parts": [
+        {
+          "path": "mechanisms24/06/ball.stl",
+          "sha256": "4051801c490a392827d5d63917642e61794bbc409665843f99d77822a4ad2115",
+          "bytes": 490284,
+          "owner": "tip"
+        },
+        {
+          "path": "mechanisms24/06/bolt.stl",
+          "sha256": "9576537825cd285778e96b40b4033ed10fe23c09d167aebb297618053a3315d3",
+          "bytes": 559884,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/06/socket.stl",
+          "sha256": "42904ce79ebf4dfc4da53957d89130706bdf1f5f92f2ec19247170e2f7d852dd",
+          "bytes": 623484,
+          "owner": "base"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/07",
+      "label": "桌面梳妆镜",
+      "parts": [
+        {
+          "path": "mechanisms24/07/liner.stl",
+          "sha256": "2d25817a020b9dce1a97539b069438c87b7bcb9075fa9dde1ab47982e636626b",
+          "bytes": 512084,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/07/mirror.stl",
+          "sha256": "810e43641f5c68bd868d0c20acd605d4f09e01f6126b82133d0bcf25a51d6468",
+          "bytes": 360284,
+          "owner": "tip"
+        },
+        {
+          "path": "mechanisms24/07/stand.stl",
+          "sha256": "6927f63fe199d72b001ceabb76363b8a046500925636781229aed818f0adace8",
+          "bytes": 545084,
+          "owner": "base"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/08",
+      "label": "穿线小台灯",
+      "parts": [
+        {
+          "path": "mechanisms24/08/base.stl",
+          "sha256": "2b733659334d8a7f09fa7228211707b3cbe862b5d9016a47a502ef3817a41d9f",
+          "bytes": 406084,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/08/tip.stl",
+          "sha256": "487366574423a56a9139eb153b9d06336430c4acdbf4d3087cbeb90bd06c77ff",
+          "bytes": 508984,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/09",
+      "label": "万向套筒扳手",
+      "parts": [
+        {
+          "path": "mechanisms24/09/handle.stl",
+          "sha256": "76202f9ad03e642490adcb085bd519c98f418cf952a6dc6b8d4f78eb24d2902f",
+          "bytes": 170684,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/09/socket.stl",
+          "sha256": "2c055fb797dfce951e45ca0892846cebcaad8e26a4c9bbdaac4b4b7aafcb3598",
+          "bytes": 150884,
+          "owner": "tip"
+        },
+        {
+          "path": "mechanisms24/09/spider.stl",
+          "sha256": "54b6b81ac49a6811c2a8098e1e2f3fb5ca1cbeea9997c5df1381adfde1f5f3a3",
+          "bytes": 39084,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/10",
+      "label": "桌面麦克风",
+      "parts": [
+        {
+          "path": "mechanisms24/10/base.stl",
+          "sha256": "90cbe85ca17add322d4ae52a194c57d428202b070087c2ad8dcc98d323551ae3",
+          "bytes": 57384,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/10/spring.stl",
+          "sha256": "39413c04d571c3d60e9ec4bd870a2de0466c3387cc33ea55e417f3777a06d218",
+          "bytes": 12684,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/10/tip.stl",
+          "sha256": "f33a4f08ecf2958e52e72b233ec19bcc9763d5dc138718c6664dacf18a87c56e",
+          "bytes": 120884,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/11",
+      "label": "三轴经纬球",
+      "parts": [
+        {
+          "path": "mechanisms24/11/base.stl",
+          "sha256": "dcd4020d9ee36b6265090711c4021f18704ec6c125f669450a28cad3ab2549da",
+          "bytes": 119784,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/11/inner.stl",
+          "sha256": "03d564dc69d79e5302ba8fb17df923cdc715f333c4ef44df2b94cfe60ca06eae",
+          "bytes": 117384,
+          "owner": "tip"
+        },
+        {
+          "path": "mechanisms24/11/middle.stl",
+          "sha256": "5a0b64b00fddf0d2c4bd605ac43eaa46600d85c7ad2cd0775c7df2b3b9d87df1",
+          "bytes": 82484,
+          "owner": "tip"
+        },
+        {
+          "path": "mechanisms24/11/tip.stl",
+          "sha256": "641eb20333f679225265e3df6e03b28555863996d487cc70fbcabf766f2cbc76",
+          "bytes": 285184,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/12",
+      "label": "十六档模式旋钮",
+      "parts": [
+        {
+          "path": "mechanisms24/12/frame.stl",
+          "sha256": "1951c262566c454a573c68648aa7d5d455b541593c3b95f640ee8c65c910318d",
+          "bytes": 314884,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/12/rotor.stl",
+          "sha256": "fe70e69e90b614eaa1f399b040a510519420c82d6a52f93bf9e25c77d4886728",
+          "bytes": 120934,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/13",
+      "label": "定角折叠规",
+      "parts": [
+        {
+          "path": "mechanisms24/13/base.stl",
+          "sha256": "70ea9616808c356ca43888d01bcec6dde2d6569388d38703f25a292a0439c59f",
+          "bytes": 157484,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/13/tip.stl",
+          "sha256": "c780f37ee640c30d917d9dd917123b6ba18f5ae6ede528a26bb25cc109432e2c",
+          "bytes": 145684,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/14",
+      "label": "棘轮收线器",
+      "parts": [
+        {
+          "path": "mechanisms24/14/frame.stl",
+          "sha256": "2a3457b050a9db3037225a834ccb169887738b9cd7e11cc664a35ca009618a53",
+          "bytes": 116884,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/14/reel.stl",
+          "sha256": "2829aba90979cb31ef6c73e76dbf730e5814829a97d23ec5b7d0a206814676c5",
+          "bytes": 179784,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/15",
+      "label": "柔顺拇指摇杆",
+      "parts": [
+        {
+          "path": "mechanisms24/15/base.stl",
+          "sha256": "30fff2d85cbac64dba484e3e3ae24bbf580fca936ba029622c8a31e5c001b3d9",
+          "bytes": 107484,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/15/spring.stl",
+          "sha256": "e4640d34b4dde67eb4efd0d6532befc40182ea3e8a39359e0bf849b079f1bcfb",
+          "bytes": 96684,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/16",
+      "label": "折纸露营灯",
+      "parts": [
+        {
+          "path": "mechanisms24/16/base.stl",
+          "sha256": "576ca94d34337bf0f8d754e0e1b0dad2c8f186fa2d7608d88ae5eebafccf1ff2",
+          "bytes": 145684,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/16/shade.stl",
+          "sha256": "bcfb8b0916f41979ca9d4bb89d01530a41aed6efe1d2e186164f459e014ca68e",
+          "bytes": 182184,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/16/tip.stl",
+          "sha256": "8ca1219fac33665a9333981d9d47a1e8a7fe1e223988f4806b6226fcdd0c782d",
+          "bytes": 144684,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/17",
+      "label": "风琴吹尘器",
+      "parts": [
+        {
+          "path": "mechanisms24/17/pump.stl",
+          "sha256": "76a2d48632c7f5aaec1bf903e5df964ad0a56bcc88e50d8d16ad3a314fa65a08",
+          "bytes": 3206784,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/17/tip.stl",
+          "sha256": "17f4b1be38318ed0c82e78aeb7fa8a676b5d365b720cbc54217d7f82724a70b5",
+          "bytes": 89684,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/18",
+      "label": "背包织带按扣",
+      "parts": [
+        {
+          "path": "mechanisms24/18/base.stl",
+          "sha256": "04239a6dca218c9d622c16eb2cf681b771fbacb906ebbf80f7d893bba5aae955",
+          "bytes": 183884,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/18/tip.stl",
+          "sha256": "21ea231bc4737e917b0f49b082848f92457349a82382b4533b186b7dc520e001",
+          "bytes": 180584,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/19",
+      "label": "燕尾量规",
+      "parts": [
+        {
+          "path": "mechanisms24/19/rail.stl",
+          "sha256": "1f31ce1acf8ebe820af659b6c92cc42084a562eacf58ab2167630bcf9c853162",
+          "bytes": 104284,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/19/slide.stl",
+          "sha256": "b2dc319f2d9cbc4e0a1f305933263069b8e754d10177939fb03c2c2e1f41183d",
+          "bytes": 120084,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/20",
+      "label": "转角首饰架",
+      "parts": [
+        {
+          "path": "mechanisms24/20/hub.stl",
+          "sha256": "e5f677a972b141ab03d2992711858683489ee741949a12640cfaf55e4b3d1dcd",
+          "bytes": 760584,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/20/pin_x.stl",
+          "sha256": "e8fc8c7f0999d880348caa86fdfe7193cbebd80df5bb8d6d1bdd335774adcad7",
+          "bytes": 356784,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/20/pin_y.stl",
+          "sha256": "0f0506f5e73251bb335bc941742055a8874923a5afccf50aa595e01ca3b7edd6",
+          "bytes": 356784,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/20/rod_x.stl",
+          "sha256": "2f5e444bf02eb16609b90ee550fdbcf7f972372655fb3845e60355516cf79eea",
+          "bytes": 209084,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/20/rod_y.stl",
+          "sha256": "0b505210db469474a5a323592bbb400b85a824a0cb2c7135f43839969857439d",
+          "bytes": 221084,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/21",
+      "label": "磁吸小物盒",
+      "parts": [
+        {
+          "path": "mechanisms24/21/base.stl",
+          "sha256": "f05c922d3c194cf12f780014dd3ce7f718cb99f86225285cb6e151b38f9a1612",
+          "bytes": 70284,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/21/cap.stl",
+          "sha256": "e6fd870e5ec804880789d9a31724e548766783b1f040faaa80c206341da0610f",
+          "bytes": 95284,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/22",
+      "label": "微距对焦架",
+      "parts": [
+        {
+          "path": "mechanisms24/22/rail.stl",
+          "sha256": "46ff362f3bc6e8cad13077b0afb979711fecb8e14687160f09b99d5c049e940f",
+          "bytes": 69584,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/22/slide.stl",
+          "sha256": "5aadcdc9fd373e664f63df0aac69b17e53157966ffa5500c3f1ac3c51abacf8e",
+          "bytes": 110684,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/23",
+      "label": "升降风向标",
+      "parts": [
+        {
+          "path": "mechanisms24/23/base.stl",
+          "sha256": "9557b467e37cf89f1f572d1eba5d61996651cc1f0a4304601e320b0d920a752e",
+          "bytes": 130684,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/23/tip.stl",
+          "sha256": "7e8ff8550268f9020a177c69fdba713679a7a79d0c5f0d291a3398d5b1f49fcc",
+          "bytes": 175284,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "mechanisms24/24",
+      "label": "样品平面对位台",
+      "parts": [
+        {
+          "path": "mechanisms24/24/guide.stl",
+          "sha256": "8a03610f7d7547bbf1c724a3f05954890ab6d946613c7a6ff279fb99c89b4cd8",
+          "bytes": 141384,
+          "owner": "base"
+        },
+        {
+          "path": "mechanisms24/24/puck.stl",
+          "sha256": "e806119741ed22ba4376c02007dd40c258cb925b240e3aff2054a05f26cdaadd",
+          "bytes": 105484,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "scissor-lift",
+      "label": "双级剪叉升降台",
+      "parts": [
+        {
+          "path": "scissor-lift/base.stl",
+          "sha256": "84cae183365d65a0b252ab9783004aa3b6dfc534eaf24c044a6baddb4778033a",
+          "bytes": 567084,
+          "owner": "base"
+        },
+        {
+          "path": "scissor-lift/cap.stl",
+          "sha256": "fff16189c814838544e8b5f1865a27e4fc926a42a4f9d568d577c63aeec5981c",
+          "bytes": 39684,
+          "owner": "base"
+        },
+        {
+          "path": "scissor-lift/capbolt_back.stl",
+          "sha256": "85021fb2e0809ec1c6326288da94338f4f1dcca83d3a6894b1fc8b31bd48375b",
+          "bytes": 118684,
+          "owner": "base"
+        },
+        {
+          "path": "scissor-lift/capbolt_front.stl",
+          "sha256": "930c41919778287393e1f2d911bdc4c7a7bd316bd35195fd082e6828c472fd0d",
+          "bytes": 118684,
+          "owner": "base"
+        },
+        {
+          "path": "scissor-lift/carriage.stl",
+          "sha256": "c4ed80baa75095c77b22f9279d69c784c25ca44fdeafd2fbec84c265f0b3ff9a",
+          "bytes": 423284,
+          "owner": "carriage"
+        },
+        {
+          "path": "scissor-lift/deck.stl",
+          "sha256": "8a2b19f0009944adb4e5ed03adfcad02d89468947f12ba543cf3cde9f1e35c99",
+          "bytes": 123684,
+          "owner": "deck"
+        },
+        {
+          "path": "scissor-lift/fall1_back.stl",
+          "sha256": "18a1a4014829bd13f0f67b07055f4d2014e68659d53e89ad6abe6a5e76ebca21",
+          "bytes": 155084,
+          "owner": "fall1_back"
+        },
+        {
+          "path": "scissor-lift/fall1_front.stl",
+          "sha256": "f607daf75f5fd15ae1ade2ea596dfee5db7e2b0eb2aea0beffb7d1ce1fa5f770",
+          "bytes": 155084,
+          "owner": "fall1_front"
+        },
+        {
+          "path": "scissor-lift/fall2_back.stl",
+          "sha256": "f922f35744f83f76715f502e2bb2eebfca3c3c7ffffe3be6db378affc86f4455",
+          "bytes": 155084,
+          "owner": "fall2_back"
+        },
+        {
+          "path": "scissor-lift/fall2_front.stl",
+          "sha256": "c494f9fab9b9646555a582566caafa8d511d7c6cd08881cb7a15b3deb2d84dad",
+          "bytes": 155084,
+          "owner": "fall2_front"
+        },
+        {
+          "path": "scissor-lift/nut_a_back.stl",
+          "sha256": "dcc4100771b71d24126dea8f52cff6148712bf2a7756d3478694c6d637a5645b",
+          "bytes": 103284,
+          "owner": "base"
+        },
+        {
+          "path": "scissor-lift/nut_a_front.stl",
+          "sha256": "8ad8a80a937e86513df25d03096e0b40305d17e661f4b9470426cc68ff94d2ea",
+          "bytes": 103284,
+          "owner": "base"
+        },
+        {
+          "path": "scissor-lift/nut_c.stl",
+          "sha256": "67ea3e4a60bad67396e76acaf0aba4d8bb9e1f39c5e689ee70972f8af2787a36",
+          "bytes": 103284,
+          "owner": "fall2_front"
+        },
+        {
+          "path": "scissor-lift/nut_d.stl",
+          "sha256": "520e343d8da93b610482a07773ede8e9b9a744d294dabe14fbef783814b993bc",
+          "bytes": 103284,
+          "owner": "deck"
+        },
+        {
+          "path": "scissor-lift/nut_e.stl",
+          "sha256": "0ee1d50970e2e36d4b8d840601dc9640548af4637ad99e2ee83521623c22f043",
+          "bytes": 103284,
+          "owner": "rise1_front"
+        },
+        {
+          "path": "scissor-lift/nut_f.stl",
+          "sha256": "a235086bf0d2c63abf9027c0a438b31a4ec228b37000db6596945eca5c28f0e7",
+          "bytes": 103284,
+          "owner": "fall1_front"
+        },
+        {
+          "path": "scissor-lift/nut_g.stl",
+          "sha256": "2a2a1a57c534b45d29af3992ffb661b162234140f46992d9ae150d16d00583ce",
+          "bytes": 103284,
+          "owner": "fall2_front"
+        },
+        {
+          "path": "scissor-lift/nut_j.stl",
+          "sha256": "6157a04cdd19025a089b2d2a7ae924083514123c31fe43e11b12c5b086251ead",
+          "bytes": 103284,
+          "owner": "rise2_front"
+        },
+        {
+          "path": "scissor-lift/pin_a_back.stl",
+          "sha256": "119e1f5007367cb48e706024ed7dfe6fe9c367d9d406bc3fa8d0ac2e6c25b785",
+          "bytes": 118684,
+          "owner": "base"
+        },
+        {
+          "path": "scissor-lift/pin_a_front.stl",
+          "sha256": "4976b780f27e772a13764a478dd1704d1bf29eaa8ce85d8121b5727497447867",
+          "bytes": 118684,
+          "owner": "base"
+        },
+        {
+          "path": "scissor-lift/pin_b_back.stl",
+          "sha256": "58ff912f03930e031dbf3f13e77c9a139184e109c77d29a4c147fc34bb519245",
+          "bytes": 118684,
+          "owner": "carriage"
+        },
+        {
+          "path": "scissor-lift/pin_b_front.stl",
+          "sha256": "2268b27c98ac5d04e5df9ce88b33cdddee699dcc1df20e2e97c643dac81b5d14",
+          "bytes": 118684,
+          "owner": "carriage"
+        },
+        {
+          "path": "scissor-lift/pin_c.stl",
+          "sha256": "f3bb74a1736c5416ba6acea1370c85c77f0fbc3404daf962983fe733c426574e",
+          "bytes": 118684,
+          "owner": "fall2_front"
+        },
+        {
+          "path": "scissor-lift/pin_d.stl",
+          "sha256": "eafac03a51769b32550798f64a87212d82c830d7b73d526c58603a4a8ff5f518",
+          "bytes": 118684,
+          "owner": "deck"
+        },
+        {
+          "path": "scissor-lift/pin_e.stl",
+          "sha256": "b0730e28f088125b83577224ad0f90a684cf0ec5ba526ca074cca64732e3519d",
+          "bytes": 118684,
+          "owner": "rise1_front"
+        },
+        {
+          "path": "scissor-lift/pin_f.stl",
+          "sha256": "8f33d364b9144ed83e3f4d621dbf23f001e83e80f84dfcabf21456d4e2abfeaa",
+          "bytes": 118684,
+          "owner": "fall1_front"
+        },
+        {
+          "path": "scissor-lift/pin_g.stl",
+          "sha256": "e4e12f1986772dac3e5f8eaa92d89057ecd9beb6aa241b688fab028339c535e2",
+          "bytes": 118684,
+          "owner": "fall2_front"
+        },
+        {
+          "path": "scissor-lift/pin_j.stl",
+          "sha256": "1172351bcb624e745baec5d74b52613d91607043830087cba50390073e9ae3a9",
+          "bytes": 118684,
+          "owner": "rise2_front"
+        },
+        {
+          "path": "scissor-lift/rise1_back.stl",
+          "sha256": "babe680effa6aa79030fc144edd17a5d3bfcf304a003232e2f22781fdb6a9f07",
+          "bytes": 171684,
+          "owner": "rise1_back"
+        },
+        {
+          "path": "scissor-lift/rise1_front.stl",
+          "sha256": "fa30027e79a74fecae7366fd6ced68633569ee1ca8d8cce8195860036d30dc09",
+          "bytes": 172284,
+          "owner": "rise1_front"
+        },
+        {
+          "path": "scissor-lift/rise2_back.stl",
+          "sha256": "f026dac415d892dfc2e927f5b5958cb6b129013cb15c058d3afd4048326e4ac6",
+          "bytes": 173284,
+          "owner": "rise2_back"
+        },
+        {
+          "path": "scissor-lift/rise2_front.stl",
+          "sha256": "abfca75a32f62178d5b6bc8dd7e2521dac5ec5505514ef4e97969a53393e5b81",
+          "bytes": 170284,
+          "owner": "rise2_front"
+        },
+        {
+          "path": "scissor-lift/sleeve_e.stl",
+          "sha256": "79643b19a9cd2f3c543c7d49cafe3c4cc6d19f0d2aecdf0edf5b96fac9d7215d",
+          "bytes": 28884,
+          "owner": "rise1_front"
+        },
+        {
+          "path": "scissor-lift/sleeve_f.stl",
+          "sha256": "2ce5762153139deed05077187a7264a34b7b1e743639b11c23d868ca839e969f",
+          "bytes": 28884,
+          "owner": "fall1_front"
+        },
+        {
+          "path": "scissor-lift/sleeve_g.stl",
+          "sha256": "bf50f0f8e04dbf9c0c24d3e8a42e540b422633f43eca8f077d8981c68ef4ce29",
+          "bytes": 28884,
+          "owner": "fall2_front"
+        },
+        {
+          "path": "scissor-lift/sleeve_j.stl",
+          "sha256": "c6b047a021d409c2bb7abf72f4ae96b7091889ca37bcf2c97ab0734645c9fa25",
+          "bytes": 28884,
+          "owner": "rise2_front"
+        },
+        {
+          "path": "scissor-lift/spindle.stl",
+          "sha256": "5744c1de163a143523ffb21c3febc97c5d498174869f28151cb7e3804464d946",
+          "bytes": 726084,
+          "owner": "spindle"
+        }
+      ]
+    },
+    {
+      "dir": "snap/05",
+      "label": "摇头兔公仔",
+      "parts": [
+        {
+          "path": "snap/05/body.stl",
+          "sha256": "340e50d5aa018b15343eed76284565774e7c7b23f5af7ac3ce099c4d8c9ec135",
+          "bytes": 653784,
+          "owner": "base"
+        },
+        {
+          "path": "snap/05/head.stl",
+          "sha256": "c36aa5b34a4f6e4db946c6e3ac03b591a6158928a45bc5d3bb6924cd552b0417",
+          "bytes": 853184,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "snap/18",
+      "label": "背包织带按扣",
+      "parts": [
+        {
+          "path": "snap/18/base.stl",
+          "sha256": "5af81ef542146ef77f19272d2a3223bdf366f0f0d040d28037bda968f36d0dc0",
+          "bytes": 173884,
+          "owner": "base"
+        },
+        {
+          "path": "snap/18/tip.stl",
+          "sha256": "41898f7f96c72f951faafc897a48badf39da97a1e3c6b5e52b10589d23111f0c",
+          "bytes": 180584,
+          "owner": "tip"
+        }
+      ]
+    },
+    {
+      "dir": "snap/25",
+      "label": "双侧按压解锁背包扣",
+      "parts": [
+        {
+          "path": "snap/25/base.stl",
+          "sha256": "2f86b5f29b94a9a2f81090c0761eb85cbd9032fc0f1d9fa481143c6011fe1f0a",
+          "bytes": 91484,
+          "owner": "base"
+        },
+        {
+          "path": "snap/25/tip.stl",
+          "sha256": "242a3ae3396168ea2b5e9dbf714a71c285c2186af7a6e9541dc27f0a1dacb008",
+          "bytes": 132584,
+          "owner": "tip"
+        }
+      ]
+    }
+  ]
+}

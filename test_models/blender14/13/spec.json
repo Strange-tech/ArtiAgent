@@ -1,0 +1,28 @@
+{
+  "links": [
+    "ruler",
+    "cursor"
+  ],
+  "joints": [
+    {
+      "name": "slide",
+      "type": "prismatic",
+      "parent": "ruler",
+      "child": "cursor",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin_mm": [
+        0,
+        0,
+        6.5
+      ],
+      "limits": [
+        -32,
+        32
+      ]
+    }
+  ]
+}

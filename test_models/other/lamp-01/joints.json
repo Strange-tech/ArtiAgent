@@ -1,0 +1,91 @@
+{
+  "links": [
+    "base",
+    "lower_arm",
+    "upper_arm",
+    "shade",
+    "switch"
+  ],
+  "joints": [
+    {
+      "name": "shoulder",
+      "parent": "base",
+      "child": "lower_arm",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        64.9007,
+        -186.808
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        -0.35,
+        0.45
+      ]
+    },
+    {
+      "name": "elbow",
+      "parent": "lower_arm",
+      "child": "upper_arm",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        161.9007,
+        45.19200000000001
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        -0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "shade_tilt",
+      "parent": "upper_arm",
+      "child": "shade",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        -16.09929999999998,
+        210.192
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        -0.65,
+        0.55
+      ]
+    },
+    {
+      "name": "power_switch",
+      "parent": "base",
+      "child": "switch",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        -11.0993,
+        -221.808
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        -0.4,
+        0.4
+      ]
+    }
+  ]
+}

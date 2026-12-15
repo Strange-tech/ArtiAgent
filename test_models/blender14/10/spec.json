@@ -1,0 +1,28 @@
+{
+  "links": [
+    "palette",
+    "lid"
+  ],
+  "joints": [
+    {
+      "name": "reveal",
+      "type": "prismatic",
+      "parent": "palette",
+      "child": "lid",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin_mm": [
+        0,
+        0,
+        12.85
+      ],
+      "limits": [
+        0,
+        73
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "links": [
+    "tray",
+    "lid"
+  ],
+  "joints": [
+    {
+      "name": "open",
+      "parent": "tray",
+      "child": "lid",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        33.0,
+        13.5
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        0.0,
+        1.8325957145940461
+      ]
+    }
+  ]
+}

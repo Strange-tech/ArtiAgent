@@ -1,0 +1,83 @@
+<robot name="Arclet">
+  <link name="stand">
+    <visual name="stand">
+      <geometry>
+        <mesh filename="assets/meshes/stand.obj" />
+        </geometry>
+      <material name="inline_color">
+        <color rgba="0.97 0.96 0.93 1" />
+        </material>
+      </visual>
+    <collision name="stand">
+      <geometry>
+        <mesh filename="assets/meshes/stand.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="forearm">
+    <visual name="forearm">
+      <geometry>
+        <mesh filename="assets/meshes/forearm.obj" />
+        </geometry>
+      <material name="inline_color">
+        <color rgba="0.97 0.96 0.93 1" />
+        </material>
+      </visual>
+    <collision name="forearm">
+      <geometry>
+        <mesh filename="assets/meshes/forearm.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="boom">
+    <visual name="boom">
+      <geometry>
+        <mesh filename="assets/meshes/boom.obj" />
+        </geometry>
+      <material name="inline_color">
+        <color rgba="0.97 0.96 0.93 1" />
+        </material>
+      </visual>
+    <collision name="boom">
+      <geometry>
+        <mesh filename="assets/meshes/boom.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="reflector">
+    <visual name="reflector">
+      <geometry>
+        <mesh filename="assets/meshes/reflector.obj" />
+        </geometry>
+      <material name="inline_color">
+        <color rgba="0.97 0.96 0.93 1" />
+        </material>
+      </visual>
+    <collision name="reflector">
+      <geometry>
+        <mesh filename="assets/meshes/reflector.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <joint name="shoulder" type="revolute">
+    <origin xyz="0 0.044 -0" rpy="0 0 0" />
+    <parent link="stand" />
+    <child link="forearm" />
+    <axis xyz="0 0 -1" />
+    <limit effort="1" velocity="1" lower="-0.331613" upper="0.331613" />
+    </joint>
+  <joint name="elbow" type="revolute">
+    <origin xyz="-0.026 0.031 -0" rpy="0 0 0" />
+    <parent link="forearm" />
+    <child link="boom" />
+    <axis xyz="0 0 -1" />
+    <limit effort="1" velocity="1" lower="-0.401426" upper="0.401426" />
+    </joint>
+  <joint name="tilt" type="revolute">
+    <origin xyz="0.05 0.06 -0" rpy="0 0 -2.61799" />
+    <parent link="boom" />
+    <child link="reflector" />
+    <axis xyz="0 0 -1" />
+    <limit effort="1" velocity="1" lower="-0.383972" upper="0.383972" />
+    </joint>
+  </robot>

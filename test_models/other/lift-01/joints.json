@@ -1,0 +1,112 @@
+{
+  "links": [
+    "base",
+    "deck",
+    "rise_front",
+    "rise_back",
+    "fall_front",
+    "fall_back"
+  ],
+  "joints": [
+    {
+      "name": "elevation",
+      "parent": "base",
+      "child": "deck",
+      "type": "prismatic",
+      "origin_mm": [
+        -46.0,
+        0.0,
+        51.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        0.0,
+        44.0
+      ]
+    },
+    {
+      "name": "hinge_rise_front",
+      "parent": "base",
+      "child": "rise_front",
+      "type": "revolute",
+      "origin_mm": [
+        -46.0,
+        -25.6,
+        15.0
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limits": [
+        0.0,
+        0.5590273245649724
+      ]
+    },
+    {
+      "name": "hinge_rise_back",
+      "parent": "base",
+      "child": "rise_back",
+      "type": "revolute",
+      "origin_mm": [
+        -46.0,
+        25.6,
+        15.0
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limits": [
+        0.0,
+        0.5590273245649724
+      ]
+    },
+    {
+      "name": "hinge_fall_front",
+      "parent": "deck",
+      "child": "fall_front",
+      "type": "revolute",
+      "origin_mm": [
+        -46.0,
+        -19.2,
+        51.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        0.0,
+        0.5590273245649724
+      ]
+    },
+    {
+      "name": "hinge_fall_back",
+      "parent": "deck",
+      "child": "fall_back",
+      "type": "revolute",
+      "origin_mm": [
+        -46.0,
+        19.2,
+        51.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        0.0,
+        0.5590273245649724
+      ]
+    }
+  ]
+}

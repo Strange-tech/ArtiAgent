@@ -1,0 +1,49 @@
+{
+  "links": [
+    "base",
+    "arm",
+    "head"
+  ],
+  "joints": [
+    {
+      "name": "shoulder",
+      "type": "revolute",
+      "parent": "base",
+      "child": "arm",
+      "origin_mm": [
+        0,
+        -0.5,
+        23
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limits": [
+        -0.39,
+        0.25
+      ]
+    },
+    {
+      "name": "tilt",
+      "type": "revolute",
+      "parent": "arm",
+      "child": "head",
+      "origin_mm": [
+        30,
+        -0.5,
+        101
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limits": [
+        -0.4,
+        0.18
+      ]
+    }
+  ]
+}

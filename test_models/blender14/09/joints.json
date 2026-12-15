@@ -1,0 +1,28 @@
+{
+  "links": [
+    "stand",
+    "spool"
+  ],
+  "joints": [
+    {
+      "name": "wind",
+      "parent": "stand",
+      "child": "spool",
+      "type": "continuous",
+      "origin_mm": [
+        0.0,
+        0.0,
+        43.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -3.141592653589793,
+        3.141592653589793
+      ]
+    }
+  ]
+}

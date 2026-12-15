@@ -1,0 +1,28 @@
+{
+  "links": [
+    "dial",
+    "pointer"
+  ],
+  "joints": [
+    {
+      "name": "read",
+      "parent": "dial",
+      "child": "pointer",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        0.0,
+        7.5
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        -0.9599310885968813,
+        1.3089969389957472
+      ]
+    }
+  ]
+}

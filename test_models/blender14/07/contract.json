@@ -1,0 +1,88 @@
+{
+  "edit_region": {
+    "boxes_mm": [
+      [
+        [
+          -14,
+          -24,
+          10
+        ],
+        [
+          14,
+          24,
+          37
+        ]
+      ],
+      [
+        [
+          16,
+          -24,
+          87
+        ],
+        [
+          45,
+          24,
+          115
+        ]
+      ]
+    ],
+    "volume_tolerance_mm3": 0.04
+  },
+  "fixed_plan": {
+    "bed_mm": [
+      256,
+      256,
+      256
+    ],
+    "bed_provisional": false,
+    "process": {
+      "method": "FDM",
+      "material": "Bambu PLA Basic",
+      "external_hardware": [],
+      "printer": "Bambu Lab A1",
+      "nozzle_mm": 0.4,
+      "profile": "0.20mm Standard @BBL A1"
+    }
+  },
+  "gap_mm": [
+    0.15,
+    0.85
+  ],
+  "tests": [],
+  "guidance": "guided",
+  "independent_c2": {
+    "seeds": [
+      19
+    ],
+    "budget": 3500,
+    "attempts": 90,
+    "overrides": {
+      "shoulder": {
+        "range": {
+          "mode": "bounded",
+          "tolerance_deg": [
+            3.0,
+            3.0
+          ]
+        }
+      },
+      "tilt": {
+        "range": {
+          "mode": "bounded",
+          "tolerance_deg": [
+            3.0,
+            3.0
+          ]
+        }
+      }
+    }
+  },
+  "joint_use": {
+    "shoulder": {
+      "intent": "hold_angle"
+    },
+    "tilt": {
+      "intent": "hold_angle"
+    }
+  }
+}

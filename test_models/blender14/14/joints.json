@@ -1,0 +1,28 @@
+{
+  "links": [
+    "foot",
+    "spool"
+  ],
+  "joints": [
+    {
+      "name": "spin",
+      "parent": "foot",
+      "child": "spool",
+      "type": "continuous",
+      "origin_mm": [
+        0.0,
+        0.0,
+        8.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        -3.141592653589793,
+        3.141592653589793
+      ]
+    }
+  ]
+}

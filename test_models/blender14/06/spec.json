@@ -1,0 +1,28 @@
+{
+  "links": [
+    "case",
+    "tray"
+  ],
+  "joints": [
+    {
+      "name": "slide",
+      "type": "prismatic",
+      "parent": "case",
+      "child": "tray",
+      "origin_mm": [
+        0,
+        0,
+        4.5
+      ],
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "limits": [
+        0,
+        39
+      ]
+    }
+  ]
+}

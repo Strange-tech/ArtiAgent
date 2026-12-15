@@ -1,0 +1,237 @@
+<robot name="white_articulated_desk_lamp">
+  <material name="warm_white_enamel">
+    <color rgba="0.91 0.92 0.9 1" />
+    </material>
+  <material name="reflector_white">
+    <color rgba="0.98 0.97 0.92 1" />
+    </material>
+  <material name="brushed_steel">
+    <color rgba="0.42 0.46 0.48 1" />
+    </material>
+  <material name="charcoal_rubber">
+    <color rgba="0.055 0.06 0.065 1" />
+    </material>
+  <material name="warm_bulb">
+    <color rgba="1 0.91 0.65 1" />
+    </material>
+  <link name="base">
+    <visual name="base_shell">
+      <geometry>
+        <mesh filename="assets/meshes/base_base_shell.obj" />
+        </geometry>
+      <material name="warm_white_enamel">
+        <color rgba="0.91 0.92 0.9 1" />
+        </material>
+      </visual>
+    <visual name="foot">
+      <geometry>
+        <mesh filename="assets/meshes/base_foot.obj" />
+        </geometry>
+      <material name="charcoal_rubber">
+        <color rgba="0.055 0.06 0.065 1" />
+        </material>
+      </visual>
+    <visual name="pedestal">
+      <geometry>
+        <mesh filename="assets/meshes/base_pedestal.obj" />
+        </geometry>
+      <material name="warm_white_enamel">
+        <color rgba="0.91 0.92 0.9 1" />
+        </material>
+      </visual>
+    <visual name="shoulder_pin">
+      <geometry>
+        <mesh filename="assets/meshes/base_shoulder_pin.obj" />
+        </geometry>
+      <material name="brushed_steel">
+        <color rgba="0.42 0.46 0.48 1" />
+        </material>
+      </visual>
+    <visual name="switch_seat">
+      <geometry>
+        <mesh filename="assets/meshes/base_switch_seat.obj" />
+        </geometry>
+      <material name="brushed_steel">
+        <color rgba="0.42 0.46 0.48 1" />
+        </material>
+      </visual>
+    <collision name="base_shell">
+      <geometry>
+        <mesh filename="assets/meshes/base_base_shell.obj" />
+        </geometry>
+      </collision>
+    <collision name="foot">
+      <geometry>
+        <mesh filename="assets/meshes/base_foot.obj" />
+        </geometry>
+      </collision>
+    <collision name="pedestal">
+      <geometry>
+        <mesh filename="assets/meshes/base_pedestal.obj" />
+        </geometry>
+      </collision>
+    <collision name="shoulder_pin">
+      <geometry>
+        <mesh filename="assets/meshes/base_shoulder_pin.obj" />
+        </geometry>
+      </collision>
+    <collision name="switch_seat">
+      <geometry>
+        <mesh filename="assets/meshes/base_switch_seat.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="lower_arm">
+    <visual name="rail_frame">
+      <geometry>
+        <mesh filename="assets/meshes/lower_arm_rail_frame.obj" />
+        </geometry>
+      <material name="warm_white_enamel">
+        <color rgba="0.91 0.92 0.9 1" />
+        </material>
+      </visual>
+    <visual name="elbow_pin">
+      <geometry>
+        <mesh filename="assets/meshes/lower_arm_elbow_pin.obj" />
+        </geometry>
+      <material name="brushed_steel">
+        <color rgba="0.42 0.46 0.48 1" />
+        </material>
+      </visual>
+    <collision name="rail_frame">
+      <geometry>
+        <mesh filename="assets/meshes/lower_arm_rail_frame.obj" />
+        </geometry>
+      </collision>
+    <collision name="elbow_pin">
+      <geometry>
+        <mesh filename="assets/meshes/lower_arm_elbow_pin.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="upper_arm">
+    <visual name="rail_frame">
+      <geometry>
+        <mesh filename="assets/meshes/upper_arm_rail_frame.obj" />
+        </geometry>
+      <material name="warm_white_enamel">
+        <color rgba="0.91 0.92 0.9 1" />
+        </material>
+      </visual>
+    <visual name="wrist_pin">
+      <geometry>
+        <mesh filename="assets/meshes/upper_arm_wrist_pin.obj" />
+        </geometry>
+      <material name="brushed_steel">
+        <color rgba="0.42 0.46 0.48 1" />
+        </material>
+      </visual>
+    <collision name="rail_frame">
+      <geometry>
+        <mesh filename="assets/meshes/upper_arm_rail_frame.obj" />
+        </geometry>
+      </collision>
+    <collision name="wrist_pin">
+      <geometry>
+        <mesh filename="assets/meshes/upper_arm_wrist_pin.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="shade">
+    <visual name="shade_shell">
+      <geometry>
+        <mesh filename="assets/meshes/shade_shade_shell.obj" />
+        </geometry>
+      <material name="warm_white_enamel">
+        <color rgba="0.91 0.92 0.9 1" />
+        </material>
+      </visual>
+    <visual name="socket">
+      <geometry>
+        <mesh filename="assets/meshes/shade_socket.obj" />
+        </geometry>
+      <material name="charcoal_rubber">
+        <color rgba="0.055 0.06 0.065 1" />
+        </material>
+      </visual>
+    <visual name="bulb_neck">
+      <geometry>
+        <mesh filename="assets/meshes/shade_bulb_neck.obj" />
+        </geometry>
+      <material name="brushed_steel">
+        <color rgba="0.42 0.46 0.48 1" />
+        </material>
+      </visual>
+    <visual name="bulb">
+      <geometry>
+        <mesh filename="assets/meshes/shade_bulb.obj" />
+        </geometry>
+      <material name="warm_bulb">
+        <color rgba="1 0.91 0.65 1" />
+        </material>
+      </visual>
+    <collision name="shade_shell">
+      <geometry>
+        <mesh filename="assets/meshes/shade_shade_shell.obj" />
+        </geometry>
+      </collision>
+    <collision name="socket">
+      <geometry>
+        <mesh filename="assets/meshes/shade_socket.obj" />
+        </geometry>
+      </collision>
+    <collision name="bulb_neck">
+      <geometry>
+        <mesh filename="assets/meshes/shade_bulb_neck.obj" />
+        </geometry>
+      </collision>
+    <collision name="bulb">
+      <geometry>
+        <mesh filename="assets/meshes/shade_bulb.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="switch">
+    <visual name="button">
+      <geometry>
+        <mesh filename="assets/meshes/switch_button.obj" />
+        </geometry>
+      <material name="charcoal_rubber">
+        <color rgba="0.055 0.06 0.065 1" />
+        </material>
+      </visual>
+    <collision name="button">
+      <geometry>
+        <mesh filename="assets/meshes/switch_button.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <joint name="shoulder" type="revolute">
+    <origin xyz="0 -0.186808 -0.0649007" rpy="0 0 0" />
+    <parent link="base" />
+    <child link="lower_arm" />
+    <axis xyz="1 0 0" />
+    <limit effort="8" velocity="1.5" lower="-0.35" upper="0.45" />
+    </joint>
+  <joint name="elbow" type="revolute">
+    <origin xyz="0 0.232 -0.097" rpy="0 0 0" />
+    <parent link="lower_arm" />
+    <child link="upper_arm" />
+    <axis xyz="1 0 0" />
+    <limit effort="8" velocity="1.5" lower="-0.5" upper="0.5" />
+    </joint>
+  <joint name="shade_tilt" type="revolute">
+    <origin xyz="0 0.165 0.178" rpy="0 0 0" />
+    <parent link="upper_arm" />
+    <child link="shade" />
+    <axis xyz="1 0 0" />
+    <limit effort="8" velocity="1.5" lower="-0.65" upper="0.55" />
+    </joint>
+  <joint name="power_switch" type="revolute">
+    <origin xyz="0 -0.221808 0.0110993" rpy="0 0 0" />
+    <parent link="base" />
+    <child link="switch" />
+    <axis xyz="0 1 0" />
+    <limit effort="8" velocity="1.5" lower="-0.4" upper="0.4" />
+    </joint>
+  </robot>

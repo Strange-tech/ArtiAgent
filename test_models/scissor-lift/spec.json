@@ -1,0 +1,238 @@
+{
+  "links": [
+    "base",
+    "deck",
+    "carriage",
+    "spindle",
+    "rise1_front",
+    "fall1_front",
+    "rise2_front",
+    "fall2_front",
+    "rise1_back",
+    "fall1_back",
+    "rise2_back",
+    "fall2_back"
+  ],
+  "joints": [
+    {
+      "name": "elevation",
+      "type": "prismatic",
+      "parent": "base",
+      "child": "deck",
+      "origin_mm": [
+        32,
+        0,
+        134.47270417003347
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limits": [
+        -32.4970980423567,
+        23.396799346879206
+      ]
+    },
+    {
+      "name": "feed",
+      "type": "prismatic",
+      "parent": "base",
+      "child": "carriage",
+      "origin_mm": [
+        -18,
+        0,
+        20
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "limits": [
+        -14,
+        18
+      ]
+    },
+    {
+      "name": "wheel",
+      "type": "revolute",
+      "parent": "base",
+      "child": "spindle",
+      "origin_mm": [
+        0,
+        0,
+        20
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "limits": [
+        -28.274333882308138,
+        21.991148575128552
+      ]
+    },
+    {
+      "name": "rise1_pivot_front",
+      "type": "revolute",
+      "parent": "carriage",
+      "child": "rise1_front",
+      "origin_mm": [
+        -18,
+        -22,
+        20
+      ],
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "limits": [
+        -0.2831550983234775,
+        0.2834143837911215
+      ]
+    },
+    {
+      "name": "fall1_pivot_front",
+      "type": "revolute",
+      "parent": "base",
+      "child": "fall1_front",
+      "origin_mm": [
+        32,
+        -27.5,
+        20
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limits": [
+        -0.2831550983234775,
+        0.2834143837911215
+      ]
+    },
+    {
+      "name": "rise2_pivot_front",
+      "type": "revolute",
+      "parent": "fall1_front",
+      "child": "rise2_front",
+      "origin_mm": [
+        -18,
+        -22,
+        77.23635208501673
+      ],
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "limits": [
+        -0.566310196646955,
+        0.566828767582243
+      ]
+    },
+    {
+      "name": "fall2_pivot_front",
+      "type": "revolute",
+      "parent": "rise1_front",
+      "child": "fall2_front",
+      "origin_mm": [
+        32,
+        -27.5,
+        77.23635208501673
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limits": [
+        -0.566310196646955,
+        0.566828767582243
+      ]
+    },
+    {
+      "name": "rise1_pivot_back",
+      "type": "revolute",
+      "parent": "carriage",
+      "child": "rise1_back",
+      "origin_mm": [
+        -18,
+        22,
+        20
+      ],
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "limits": [
+        -0.2831550983234775,
+        0.2834143837911215
+      ]
+    },
+    {
+      "name": "fall1_pivot_back",
+      "type": "revolute",
+      "parent": "base",
+      "child": "fall1_back",
+      "origin_mm": [
+        32,
+        27.5,
+        20
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limits": [
+        -0.2831550983234775,
+        0.2834143837911215
+      ]
+    },
+    {
+      "name": "rise2_pivot_back",
+      "type": "revolute",
+      "parent": "fall1_back",
+      "child": "rise2_back",
+      "origin_mm": [
+        -18,
+        22,
+        77.23635208501673
+      ],
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "limits": [
+        -0.566310196646955,
+        0.566828767582243
+      ]
+    },
+    {
+      "name": "fall2_pivot_back",
+      "type": "revolute",
+      "parent": "rise1_back",
+      "child": "fall2_back",
+      "origin_mm": [
+        32,
+        27.5,
+        77.23635208501673
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limits": [
+        -0.566310196646955,
+        0.566828767582243
+      ]
+    }
+  ]
+}

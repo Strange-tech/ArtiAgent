@@ -1,0 +1,6 @@
+* -text
+*.md text eol=lf
+*.py text eol=lf
+*.blend binary
+*.stl binary
+*.obj binary

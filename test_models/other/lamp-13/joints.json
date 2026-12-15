@@ -1,0 +1,91 @@
+{
+  "links": [
+    "stand",
+    "forearm",
+    "boom",
+    "reflector",
+    "globe"
+  ],
+  "joints": [
+    {
+      "name": "shoulder",
+      "parent": "stand",
+      "child": "forearm",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        0.0,
+        44.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -0.331613,
+        0.331613
+      ]
+    },
+    {
+      "name": "elbow",
+      "parent": "forearm",
+      "child": "boom",
+      "type": "revolute",
+      "origin_mm": [
+        -26.0,
+        0.0,
+        75.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -0.401426,
+        0.401426
+      ]
+    },
+    {
+      "name": "tilt",
+      "parent": "boom",
+      "child": "reflector",
+      "type": "revolute",
+      "origin_mm": [
+        24.000000000000004,
+        0.0,
+        135.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -0.383972,
+        0.383972
+      ]
+    },
+    {
+      "name": "socket",
+      "parent": "reflector",
+      "child": "globe",
+      "type": "fixed",
+      "origin_mm": [
+        52.99981822078099,
+        -6.0,
+        169.0001255183221
+      ],
+      "axis": [
+        -0.8660234647821794,
+        0.0,
+        -0.5000033584353902
+      ],
+      "limits": [
+        0,
+        0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "links": [
+    "base",
+    "tip"
+  ],
+  "joints": [
+    {
+      "name": "joint",
+      "parent": "base",
+      "child": "tip",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        0.0,
+        2.0943951023931953
+      ]
+    }
+  ]
+}

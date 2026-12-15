@@ -1,0 +1,70 @@
+{
+  "links": [
+    "base",
+    "lower",
+    "upper",
+    "head"
+  ],
+  "joints": [
+    {
+      "name": "shoulder",
+      "parent": "base",
+      "child": "lower",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        0.0,
+        27.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -0.38,
+        0.38
+      ]
+    },
+    {
+      "name": "elbow",
+      "parent": "lower",
+      "child": "upper",
+      "type": "revolute",
+      "origin_mm": [
+        -37.0,
+        0.0,
+        65.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -0.48,
+        0.48
+      ]
+    },
+    {
+      "name": "shade_tilt",
+      "parent": "upper",
+      "child": "head",
+      "type": "revolute",
+      "origin_mm": [
+        23.0,
+        0.0,
+        127.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -0.52,
+        0.52
+      ]
+    }
+  ]
+}

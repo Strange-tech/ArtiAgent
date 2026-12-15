@@ -1,0 +1,21 @@
+{
+  "mechanisms": [
+    {
+      "name": "scissor_lift",
+      "topology": "closed_loop",
+      "coupled_test": 0,
+      "driver": "wheel",
+      "outputs": [
+        "feed",
+        "elevation"
+      ],
+      "virtual_outputs": [
+        "elevation"
+      ],
+      "drive_limits": {
+        "max_effort": 0.05,
+        "speed": 4.0
+      }
+    }
+  ]
+}

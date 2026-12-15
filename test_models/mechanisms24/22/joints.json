@@ -1,0 +1,28 @@
+{
+  "links": [
+    "base",
+    "tip"
+  ],
+  "joints": [
+    {
+      "name": "joint",
+      "parent": "base",
+      "child": "tip",
+      "type": "prismatic",
+      "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        -7.0,
+        7.0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "links": [
+    "stand",
+    "head"
+  ],
+  "joints": [
+    {
+      "name": "tilt",
+      "type": "revolute",
+      "parent": "stand",
+      "child": "head",
+      "origin_mm": [
+        0,
+        0,
+        54
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "limits": [
+        -0.58,
+        0.8
+      ]
+    }
+  ]
+}

@@ -1,0 +1,892 @@
+[
+  {
+    "id": "blender14/01",
+    "name": "旅行翻盖瓶",
+    "types": [
+      "revolute"
+    ],
+    "digest": "558bd4f4794bd5291740d2f4f104b620c978f3a074d045c75597a65fb7a888a2",
+    "blend": "blender14/01/model.blend",
+    "urdf": "blender14/01/model.urdf",
+    "contract.json": "blender14/01/contract.json",
+    "model.py": "blender14/01/model.py"
+  },
+  {
+    "id": "blender14/02",
+    "name": "刻度旋钮",
+    "types": [
+      "continuous"
+    ],
+    "digest": "fb4b22cf4039a0e3166a6077e0bb56f4976d65b88d6431c7e6b68f18307964a0",
+    "blend": "blender14/02/model.blend",
+    "urdf": "blender14/02/model.urdf",
+    "contract.json": "blender14/02/contract.json",
+    "model.py": "blender14/02/model.py"
+  },
+  {
+    "id": "blender14/03",
+    "name": "俯仰小风扇",
+    "types": [
+      "revolute"
+    ],
+    "digest": "fa94f32a138540655fa5d2b586c34bcb1f6b74a09edc81bebd16b6f25f586c8d",
+    "blend": "blender14/03/model.blend",
+    "urdf": "blender14/03/model.urdf",
+    "contract.json": "blender14/03/contract.json",
+    "model.py": "blender14/03/model.py"
+  },
+  {
+    "id": "blender14/04",
+    "name": "三辐手轮",
+    "types": [
+      "continuous"
+    ],
+    "digest": "4b98590964b6dcea4369b1c4081d6fd1ab920acc3273a4436b35158a0789bac5",
+    "blend": "blender14/04/model.blend",
+    "urdf": "blender14/04/model.urdf",
+    "contract.json": "blender14/04/contract.json",
+    "model.py": "blender14/04/model.py"
+  },
+  {
+    "id": "blender14/05",
+    "name": "折叠手机支架",
+    "types": [
+      "revolute"
+    ],
+    "digest": "2094e75801bbb7a818b3b96be21dd71efacd2b8fb8c33439ac9d809b5498fbd0",
+    "blend": "blender14/05/model.blend",
+    "urdf": "blender14/05/model.urdf",
+    "contract.json": "blender14/05/contract.json",
+    "model.py": "blender14/05/model.py"
+  },
+  {
+    "id": "blender14/06",
+    "name": "桌面收纳抽屉",
+    "types": [
+      "prismatic"
+    ],
+    "digest": "b2613198f928a715a3f26293f9764ebca45362403f18d529baefd7febee277a7",
+    "blend": "blender14/06/model.blend",
+    "urdf": "blender14/06/model.urdf",
+    "contract.json": "blender14/06/contract.json",
+    "model.py": "blender14/06/model.py"
+  },
+  {
+    "id": "blender14/07",
+    "name": "双关节阅读灯",
+    "types": [
+      "revolute",
+      "revolute"
+    ],
+    "digest": "bebe19d7c000930a3a391c12208ad6f37b0afc3300fa74a4c8ada627c94d11d4",
+    "blend": "blender14/07/model.blend",
+    "urdf": "blender14/07/model.urdf",
+    "contract.json": "blender14/07/contract.json",
+    "model.py": "blender14/07/model.py"
+  },
+  {
+    "id": "blender14/08",
+    "name": "星芒随身镜",
+    "types": [
+      "revolute"
+    ],
+    "digest": "b3dd6b5ab68bc4ccf0a45c86f54e63b3a2b340b6813e8368053241309bddb3de",
+    "blend": "blender14/08/model.blend",
+    "urdf": "blender14/08/model.urdf",
+    "contract.json": "blender14/08/contract.json",
+    "model.py": "blender14/08/model.py"
+  },
+  {
+    "id": "blender14/09",
+    "name": "桌面卷带轮",
+    "types": [
+      "continuous"
+    ],
+    "digest": "91d675a3363e20b64aa2a68237301b89c4a92985fdb8a2f567bf245009016a72",
+    "blend": "blender14/09/model.blend",
+    "urdf": "blender14/09/model.urdf",
+    "contract.json": "blender14/09/contract.json",
+    "model.py": "blender14/09/model.py"
+  },
+  {
+    "id": "blender14/10",
+    "name": "滑盖水彩盘",
+    "types": [
+      "prismatic"
+    ],
+    "digest": "b52aaebfb02c55ec1162cf8dbacbe0d560d8af2c5393070c08bfab0bc7619acd",
+    "blend": "blender14/10/model.blend",
+    "urdf": "blender14/10/model.urdf",
+    "contract.json": "blender14/10/contract.json",
+    "model.py": "blender14/10/model.py"
+  },
+  {
+    "id": "blender14/11",
+    "name": "弧形刻度指针",
+    "types": [
+      "revolute"
+    ],
+    "digest": "19a597032e50541ab2128bd3509b6b3c02c570dbe9b6fd5d6c25bfe49dd32691",
+    "blend": "blender14/11/model.blend",
+    "urdf": "blender14/11/model.urdf",
+    "contract.json": "blender14/11/contract.json",
+    "model.py": "blender14/11/model.py"
+  },
+  {
+    "id": "blender14/12",
+    "name": "翻盖名片盒",
+    "types": [
+      "revolute"
+    ],
+    "digest": "a8ef92bb1355334c9215ec67fb2e3467add37bf5ed4d9b3f24092cf748926f60",
+    "blend": "blender14/12/model.blend",
+    "urdf": "blender14/12/model.urdf",
+    "contract.json": "blender14/12/contract.json",
+    "model.py": "blender14/12/model.py"
+  },
+  {
+    "id": "blender14/13",
+    "name": "直线标尺游标",
+    "types": [
+      "prismatic"
+    ],
+    "digest": "5bec0ecc13d77ec66b5b5526652ad0444114434f24931c6c7930585d187be6f7",
+    "blend": "blender14/13/model.blend",
+    "urdf": "blender14/13/model.urdf",
+    "contract.json": "blender14/13/contract.json",
+    "model.py": "blender14/13/model.py"
+  },
+  {
+    "id": "blender14/14",
+    "name": "桌面线轴",
+    "types": [
+      "continuous"
+    ],
+    "digest": "68a2d131f96d4ff68c431dd17ead9147041ad05ed2baef316b50dabfe8fa2b01",
+    "blend": "blender14/14/model.blend",
+    "urdf": "blender14/14/model.urdf",
+    "contract.json": "blender14/14/contract.json",
+    "model.py": "blender14/14/model.py"
+  },
+  {
+    "id": "mechanisms24/01",
+    "name": "双联相框",
+    "types": [
+      "revolute"
+    ],
+    "digest": "d5eebac611e42d14591d58b85cb4b7d09fa40a48a1d6c49b98f2b3ef9e2f8599",
+    "blend": "mechanisms24/01/model.blend",
+    "urdf": "mechanisms24/01/model.urdf",
+    "family": "print_in_place_hinge",
+    "contract.json": "mechanisms24/01/contract.json",
+    "model.py": "mechanisms24/01/model.py"
+  },
+  {
+    "id": "mechanisms24/02",
+    "name": "折叠旅行梳",
+    "types": [
+      "revolute"
+    ],
+    "digest": "5115015a60e96da994e5be75a091296d182b70ba9a7e25380630e30522a4cf7e",
+    "blend": "mechanisms24/02/model.blend",
+    "urdf": "mechanisms24/02/model.urdf",
+    "family": "knuckle_hinge",
+    "contract.json": "mechanisms24/02/contract.json",
+    "model.py": "mechanisms24/02/model.py"
+  },
+  {
+    "id": "mechanisms24/03",
+    "name": "翻折行李牌",
+    "types": [
+      "revolute"
+    ],
+    "digest": "cf8ead30aaa58359a830d584f97d9027ff54dfce28329885fb47b1a08ca5e264",
+    "blend": "mechanisms24/03/model.blend",
+    "urdf": "mechanisms24/03/model.urdf",
+    "family": "living_hinge",
+    "contract.json": "mechanisms24/03/contract.json",
+    "model.py": "mechanisms24/03/model.py"
+  },
+  {
+    "id": "mechanisms24/04",
+    "name": "锁紧式角尺",
+    "types": [
+      "revolute"
+    ],
+    "digest": "e9d96bdc87e3b576f806cb311b8cdbece5566d681b33f9de8ec47feac0df49df",
+    "blend": "mechanisms24/04/model.blend",
+    "urdf": "mechanisms24/04/model.urdf",
+    "family": "friction_hinge",
+    "contract.json": "mechanisms24/04/contract.json",
+    "model.py": "mechanisms24/04/model.py"
+  },
+  {
+    "id": "mechanisms24/05",
+    "name": "摇头兔公仔",
+    "types": [
+      "spherical"
+    ],
+    "digest": "fbe384965c12a120b2122b872aa3820af6e1fe0b1e4d25744d6909c040e46dbd",
+    "blend": "mechanisms24/05/model.blend",
+    "urdf": "mechanisms24/05/model.urdf",
+    "family": "snap_ball",
+    "contract.json": "mechanisms24/05/contract.json",
+    "motion.json": "mechanisms24/05/motion.json",
+    "model.py": "mechanisms24/05/model.py"
+  },
+  {
+    "id": "mechanisms24/06",
+    "name": "运动相机云台",
+    "types": [
+      "spherical"
+    ],
+    "digest": "2fd2e8341a72f7c0533587fd73a0503f38c993ba7a56eac0d0a956e522dcbd5e",
+    "blend": "mechanisms24/06/model.blend",
+    "urdf": "mechanisms24/06/model.urdf",
+    "family": "clamp_ball",
+    "contract.json": "mechanisms24/06/contract.json",
+    "motion.json": "mechanisms24/06/motion.json",
+    "model.py": "mechanisms24/06/model.py"
+  },
+  {
+    "id": "mechanisms24/07",
+    "name": "桌面梳妆镜",
+    "types": [
+      "spherical"
+    ],
+    "digest": "f2dcfdf2186a60d7e4ea52e4e93a1d5a842063a95d0350f7a5ce26803a65dedb",
+    "blend": "mechanisms24/07/model.blend",
+    "urdf": "mechanisms24/07/model.urdf",
+    "family": "lined_ball",
+    "contract.json": "mechanisms24/07/contract.json",
+    "motion.json": "mechanisms24/07/motion.json",
+    "model.py": "mechanisms24/07/model.py"
+  },
+  {
+    "id": "mechanisms24/08",
+    "name": "穿线小台灯",
+    "types": [
+      "spherical"
+    ],
+    "digest": "ddd7f2d21c11980c54d71fa293b61f5895a73a8707f9df469d40cb2f6999d47b",
+    "blend": "mechanisms24/08/model.blend",
+    "urdf": "mechanisms24/08/model.urdf",
+    "family": "hollow_ball",
+    "contract.json": "mechanisms24/08/contract.json",
+    "motion.json": "mechanisms24/08/motion.json",
+    "model.py": "mechanisms24/08/model.py"
+  },
+  {
+    "id": "mechanisms24/09",
+    "name": "万向套筒扳手",
+    "types": [
+      "universal"
+    ],
+    "digest": "8c4cd2b0ff1b79ba70cbab51ddc5fe49e328d0d5bb520736336febbcebadd6aa",
+    "blend": "mechanisms24/09/model.blend",
+    "urdf": "mechanisms24/09/model.urdf",
+    "family": "cross_universal",
+    "contract.json": "mechanisms24/09/contract.json",
+    "motion.json": "mechanisms24/09/motion.json",
+    "model.py": "mechanisms24/09/model.py"
+  },
+  {
+    "id": "mechanisms24/10",
+    "name": "桌面麦克风",
+    "types": [
+      "universal"
+    ],
+    "digest": "86593091994284237ac9cd91cd9d769c4b00a65200cef0b1a191adefdce8d086",
+    "blend": "mechanisms24/10/model.blend",
+    "urdf": "mechanisms24/10/model.urdf",
+    "family": "flex_universal",
+    "contract.json": "mechanisms24/10/contract.json",
+    "motion.json": "mechanisms24/10/motion.json",
+    "model.py": "mechanisms24/10/model.py"
+  },
+  {
+    "id": "mechanisms24/11",
+    "name": "三轴经纬球",
+    "types": [
+      "spherical"
+    ],
+    "digest": "d3566bd28af92e8ce253683c1d5f9ca6b52726230b892977dba982a443bfc14e",
+    "blend": "mechanisms24/11/model.blend",
+    "urdf": "mechanisms24/11/model.urdf",
+    "family": "spherical_wrist",
+    "contract.json": "mechanisms24/11/contract.json",
+    "motion.json": "mechanisms24/11/motion.json",
+    "model.py": "mechanisms24/11/model.py"
+  },
+  {
+    "id": "mechanisms24/12",
+    "name": "十六档模式旋钮",
+    "types": [
+      "revolute"
+    ],
+    "digest": "f6107b5ab4b507e6881ad0dcd6cf41d1de694b8613c66c6f0bdc13258a2f0729",
+    "blend": "mechanisms24/12/model.blend",
+    "urdf": "mechanisms24/12/model.urdf",
+    "family": "indexing_gear",
+    "contract.json": "mechanisms24/12/contract.json",
+    "model.py": "mechanisms24/12/model.py"
+  },
+  {
+    "id": "mechanisms24/13",
+    "name": "定角折叠规",
+    "types": [
+      "revolute"
+    ],
+    "digest": "f607b303c188f3f83bd5f0374df81515107d5145a8079b9332cb1fe1809930b0",
+    "blend": "mechanisms24/13/model.blend",
+    "urdf": "mechanisms24/13/model.urdf",
+    "family": "hirth",
+    "contract.json": "mechanisms24/13/contract.json",
+    "model.py": "mechanisms24/13/model.py"
+  },
+  {
+    "id": "mechanisms24/14",
+    "name": "棘轮收线器",
+    "types": [
+      "revolute"
+    ],
+    "digest": "d861acdefe330138a8f3e55ef8c8a63f73c18e6b777d7398cc6f7af4f6b7c9ff",
+    "blend": "mechanisms24/14/model.blend",
+    "urdf": "mechanisms24/14/model.urdf",
+    "family": "ratchet",
+    "contract.json": "mechanisms24/14/contract.json",
+    "model.py": "mechanisms24/14/model.py"
+  },
+  {
+    "id": "mechanisms24/15",
+    "name": "柔顺拇指摇杆",
+    "types": [
+      "spherical"
+    ],
+    "digest": "3e296bd6690ebb6af8c96a93f8998f37ce2a4043a2792ada6f10f384065fbbb1",
+    "blend": "mechanisms24/15/model.blend",
+    "urdf": "mechanisms24/15/model.urdf",
+    "family": "spherical_flexure",
+    "contract.json": "mechanisms24/15/contract.json",
+    "motion.json": "mechanisms24/15/motion.json",
+    "model.py": "mechanisms24/15/model.py"
+  },
+  {
+    "id": "mechanisms24/16",
+    "name": "折纸露营灯",
+    "types": [
+      "cylindrical"
+    ],
+    "digest": "f0fad518cfd15f2d002b0f9d429438d6125d20c7cc333275109037929749c3c9",
+    "blend": "mechanisms24/16/model.blend",
+    "urdf": "mechanisms24/16/model.urdf",
+    "family": "kresling",
+    "contract.json": "mechanisms24/16/contract.json",
+    "motion.json": "mechanisms24/16/motion.json",
+    "model.py": "mechanisms24/16/model.py"
+  },
+  {
+    "id": "mechanisms24/17",
+    "name": "风琴吹尘器",
+    "types": [
+      "prismatic"
+    ],
+    "digest": "e20ac6d189b722ee803a365e603cd152760bf6e12b5e672a01148fd5746ea578",
+    "blend": "mechanisms24/17/model.blend",
+    "urdf": "mechanisms24/17/model.urdf",
+    "family": "bellows",
+    "contract.json": "mechanisms24/17/contract.json",
+    "model.py": "mechanisms24/17/model.py"
+  },
+  {
+    "id": "mechanisms24/18",
+    "name": "背包织带按扣",
+    "types": [
+      "fixed"
+    ],
+    "digest": "35ebb0ce37dc1a96027d4826d36e472a6905a1dd2bed27363a3a74821e009e6f",
+    "blend": "mechanisms24/18/model.blend",
+    "urdf": "mechanisms24/18/model.urdf",
+    "family": "conical_snap",
+    "contract.json": "mechanisms24/18/contract.json",
+    "model.py": "mechanisms24/18/model.py"
+  },
+  {
+    "id": "mechanisms24/19",
+    "name": "燕尾量规",
+    "types": [
+      "prismatic"
+    ],
+    "digest": "4fc4f6122e181a8a0fcad98861c3c107c96d27c8428faf2bed89f0c106abdd89",
+    "blend": "mechanisms24/19/model.blend",
+    "urdf": "mechanisms24/19/model.urdf",
+    "family": "dovetail",
+    "contract.json": "mechanisms24/19/contract.json",
+    "model.py": "mechanisms24/19/model.py"
+  },
+  {
+    "id": "mechanisms24/20",
+    "name": "转角首饰架",
+    "types": [
+      "fixed"
+    ],
+    "digest": "d812873d42f11f69bd948c462efb0e7c38e3bb9ee79ff8857deccbbf1f505d45",
+    "blend": "mechanisms24/20/model.blend",
+    "urdf": "mechanisms24/20/model.urdf",
+    "family": "rod_connector",
+    "contract.json": "mechanisms24/20/contract.json",
+    "model.py": "mechanisms24/20/model.py"
+  },
+  {
+    "id": "mechanisms24/21",
+    "name": "磁吸小物盒",
+    "types": [
+      "fixed"
+    ],
+    "digest": "96d8552056ef7d1abb336f3a62194a6d1cb92ba4219056276e14fb4e17a693ae",
+    "blend": "mechanisms24/21/model.blend",
+    "urdf": "mechanisms24/21/model.urdf",
+    "family": "magnetic",
+    "contract.json": "mechanisms24/21/contract.json",
+    "model.py": "mechanisms24/21/model.py"
+  },
+  {
+    "id": "mechanisms24/22",
+    "name": "微距对焦架",
+    "types": [
+      "prismatic"
+    ],
+    "digest": "9f76a4652ecd6d4f0cd2775c1c7d523ab81477780f1470d938cbd2c09f694f43",
+    "blend": "mechanisms24/22/model.blend",
+    "urdf": "mechanisms24/22/model.urdf",
+    "family": "prismatic",
+    "contract.json": "mechanisms24/22/contract.json",
+    "model.py": "mechanisms24/22/model.py"
+  },
+  {
+    "id": "mechanisms24/23",
+    "name": "升降风向标",
+    "types": [
+      "cylindrical"
+    ],
+    "digest": "e7062690692e04b694168425b743215b1cab27842cdb11576b6bf48aadb43ee7",
+    "blend": "mechanisms24/23/model.blend",
+    "urdf": "mechanisms24/23/model.urdf",
+    "family": "cylindrical",
+    "contract.json": "mechanisms24/23/contract.json",
+    "motion.json": "mechanisms24/23/motion.json",
+    "model.py": "mechanisms24/23/model.py"
+  },
+  {
+    "id": "mechanisms24/24",
+    "name": "样品平面对位台",
+    "types": [
+      "planar"
+    ],
+    "digest": "7a74f0f6705e8eeb026567f23b0897663a35e8ed444db6160ca4d9f574c5833d",
+    "blend": "mechanisms24/24/model.blend",
+    "urdf": "mechanisms24/24/model.urdf",
+    "family": "planar",
+    "contract.json": "mechanisms24/24/contract.json",
+    "motion.json": "mechanisms24/24/motion.json",
+    "model.py": "mechanisms24/24/model.py"
+  },
+  {
+    "id": "scissor-lift",
+    "name": "双层剪叉升降台",
+    "types": [
+      "prismatic",
+      "prismatic",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "841c3254528b045b17fc24332baa5ee91703c229bc5cd481e96c88161ac7535e",
+    "blend": "scissor-lift/model.blend",
+    "urdf": "scissor-lift/model.urdf",
+    "contract.json": "scissor-lift/contract.json",
+    "model.py": "scissor-lift/model.py"
+  },
+  {
+    "id": "other/lamp-01",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "492942b37d41ab08e91940a7143a6868d13b8d68351df7f1dd649ceaf1feb0eb",
+    "blend": "other/lamp-01/model.blend",
+    "urdf": "other/lamp-01/model.urdf"
+  },
+  {
+    "id": "other/lamp-02",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "ef76eb9bb1bc2a117f7a89057e5022c82f2e17d745f02e7305c6d8297ef33782",
+    "blend": "other/lamp-02/model.blend",
+    "urdf": "other/lamp-02/model.urdf"
+  },
+  {
+    "id": "other/lamp-03",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "5b4e4572cfb1e649b4a46ac1414ebf160bbc30ca21ba974acf9ff1efdb1a2110",
+    "blend": "other/lamp-03/model.blend",
+    "urdf": "other/lamp-03/model.urdf"
+  },
+  {
+    "id": "other/lamp-04",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "5ff78f590dd91144cff02b01db3186e84c611dcdf334a3e7570cf342fcafcb4d",
+    "blend": "other/lamp-04/model.blend",
+    "urdf": "other/lamp-04/model.urdf"
+  },
+  {
+    "id": "other/fixture-01",
+    "name": "建模测试件",
+    "types": [
+      "revolute"
+    ],
+    "digest": "83321ade11b507e73b1f2577e484a8d51e8209b9f7f74ac3214fa5892784692d",
+    "blend": "other/fixture-01/model.blend",
+    "urdf": "other/fixture-01/model.urdf"
+  },
+  {
+    "id": "other/fixture-02",
+    "name": "建模测试件",
+    "types": [
+      "revolute"
+    ],
+    "digest": "2099b5fa0746f4e2b2791c2f32732ea9b6bd8ba92dd76105589119bfe324a964",
+    "blend": "other/fixture-02/model.blend",
+    "urdf": "other/fixture-02/model.urdf"
+  },
+  {
+    "id": "other/fixture-03",
+    "name": "建模测试件",
+    "types": [
+      "revolute"
+    ],
+    "digest": "1ed2294c0b68ab7da13364c31b56cbb75c36ea4ec1f6f7568e04be9fd324e1c2",
+    "blend": "other/fixture-03/model.blend",
+    "urdf": "other/fixture-03/model.urdf"
+  },
+  {
+    "id": "other/fixture-04",
+    "name": "建模测试件",
+    "types": [
+      "revolute"
+    ],
+    "digest": "c6f1060b42308929348651d98754222b48ff5943a3396d556139ddd64c9a2438",
+    "blend": "other/fixture-04/model.blend",
+    "urdf": "other/fixture-04/model.urdf"
+  },
+  {
+    "id": "other/elbow-01",
+    "name": "灯臂肘关节测试",
+    "types": [
+      "revolute"
+    ],
+    "digest": "760adbe6ed8341f5b87755575836a705c3abc5c595b25bbaffef3506927eecc5",
+    "blend": "other/elbow-01/model.blend",
+    "urdf": "other/elbow-01/model.urdf"
+  },
+  {
+    "id": "other/lamp-05",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "48450c8d3c15bf5dd3d389458e2a322a77397d4bfa695a0430f954e987db94b3",
+    "blend": "other/lamp-05/model.blend",
+    "urdf": "other/lamp-05/model.urdf"
+  },
+  {
+    "id": "other/lamp-06",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "a779b7331f31bfc1c00c4bd1fffe5fcf21749db65cfc3c13fa0065c48cfed6f5",
+    "blend": "other/lamp-06/model.blend",
+    "urdf": "other/lamp-06/model.urdf"
+  },
+  {
+    "id": "other/lamp-07",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "551c014097ab8ad9f0ec5505af2764271ae113f407dc4510e0b1e0c1c6cd7b08",
+    "blend": "other/lamp-07/model.blend",
+    "urdf": "other/lamp-07/model.urdf"
+  },
+  {
+    "id": "other/lamp-08",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "d84099372cacd6e221ed42426d251cba3edfc7354095ecea2fc79b5fd58de207",
+    "blend": "other/lamp-08/model.blend",
+    "urdf": "other/lamp-08/model.urdf"
+  },
+  {
+    "id": "other/lamp-09",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "015bdf3ce1bbaa221c9d402b67b9c13465499ca9f736ce75c268c4923a964a25",
+    "blend": "other/lamp-09/model.blend",
+    "urdf": "other/lamp-09/model.urdf"
+  },
+  {
+    "id": "other/lamp-10",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "8c2130e93c03f51308d40af755d7113b5bfda5f98dbee3b662be3c5db856238e",
+    "blend": "other/lamp-10/model.blend",
+    "urdf": "other/lamp-10/model.urdf"
+  },
+  {
+    "id": "other/lamp-11",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "54096f43cba406884bf9cdb8ea6f564c9ef2cec9615f6d73ace2f0b7a1effd4a",
+    "blend": "other/lamp-11/model.blend",
+    "urdf": "other/lamp-11/model.urdf"
+  },
+  {
+    "id": "other/lamp-12",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "c6d661faa4dfbdfc4e0b824fc34efe7ef0038ad72bb749b80b02320c3521d0d0",
+    "blend": "other/lamp-12/model.blend",
+    "urdf": "other/lamp-12/model.urdf"
+  },
+  {
+    "id": "other/lamp-13",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute",
+      "fixed"
+    ],
+    "digest": "a3c8791c4c971e85458c3b2576c8947c3c32ac988326cffc84232d4b4fc62dc8",
+    "blend": "other/lamp-13/model.blend",
+    "urdf": "other/lamp-13/model.urdf"
+  },
+  {
+    "id": "other/lamp-14",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "f3691922ab20d6d2a11c50130ce113ddfd57c17a491d634f73946ac099d410f8",
+    "blend": "other/lamp-14/model.blend",
+    "urdf": "other/lamp-14/model.urdf"
+  },
+  {
+    "id": "other/lamp-15",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "372f1bf2e16bee7f5ada0e20877960431e5375f69037b203f3ca9d0cc66cc540",
+    "blend": "other/lamp-15/model.blend",
+    "urdf": "other/lamp-15/model.urdf"
+  },
+  {
+    "id": "other/lamp-16",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "b6775a79fd73ecef447d20666c8e177d8a3cd70ee753d1f5998497834813b647",
+    "blend": "other/lamp-16/model.blend",
+    "urdf": "other/lamp-16/model.urdf"
+  },
+  {
+    "id": "other/lamp-17",
+    "name": "台灯建模变体",
+    "types": [
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "4de144a8839884954acd15e1dbf5000b3f7ddb290e616d66c7ae3d3050decff1",
+    "blend": "other/lamp-17/model.blend",
+    "urdf": "other/lamp-17/model.urdf"
+  },
+  {
+    "id": "other/mechanism-variant-01",
+    "name": "机构组早期变体 02",
+    "types": [
+      "revolute"
+    ],
+    "digest": "b70c80cb6f7de4e0f2a1e41bdbd81eade815be60b3be612593d2623aba02458f",
+    "blend": "other/mechanism-variant-01/model.blend",
+    "urdf": "other/mechanism-variant-01/model.urdf"
+  },
+  {
+    "id": "other/mechanism-variant-02",
+    "name": "机构组早期变体 11",
+    "types": [
+      "spherical"
+    ],
+    "digest": "fb9be8e99284e15fce3374a6b79a19841861a4f8ac05328235943487d2299aa6",
+    "blend": "other/mechanism-variant-02/model.blend",
+    "urdf": "other/mechanism-variant-02/model.urdf",
+    "motion.json": "other/mechanism-variant-02/motion.json"
+  },
+  {
+    "id": "other/mechanism-variant-03",
+    "name": "机构组早期变体 18",
+    "types": [
+      "fixed"
+    ],
+    "digest": "9b90f49a5cca719a7efc874e526e0b85e7759bf6c0c28bc15079a772854cc3b7",
+    "blend": "other/mechanism-variant-03/model.blend",
+    "urdf": "other/mechanism-variant-03/model.urdf"
+  },
+  {
+    "id": "other/mechanism-variant-04",
+    "name": "机构组早期变体 21",
+    "types": [
+      "fixed"
+    ],
+    "digest": "a81406c003422bb3799e386c254376c8c13396444b1c6d3f79a37e832d886c80",
+    "blend": "other/mechanism-variant-04/model.blend",
+    "urdf": "other/mechanism-variant-04/model.urdf"
+  },
+  {
+    "id": "other/hinge-box-01",
+    "name": "翻盖盒测试",
+    "types": [
+      "revolute",
+      "fixed"
+    ],
+    "digest": "259196879c73d07b253c857a14631915fa36f9fd1d6ab10b9ec2c88b3c51ec65",
+    "blend": "other/hinge-box-01/model.blend",
+    "urdf": "other/hinge-box-01/model.urdf"
+  },
+  {
+    "id": "other/hinge-box-02",
+    "name": "翻盖盒测试",
+    "types": [
+      "revolute",
+      "fixed"
+    ],
+    "digest": "e371ab6012a9152ed804c4761e85cfcb0d29b0ea1c95188dd589f9732808a68d",
+    "blend": "other/hinge-box-02/model.blend",
+    "urdf": "other/hinge-box-02/model.urdf"
+  },
+  {
+    "id": "other/lift-01",
+    "name": "剪叉升降台早期版本",
+    "types": [
+      "prismatic",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "12cc2ae6c87c2a3eb117140885f5351aa074ec452532ba68fc45cba365ded721",
+    "blend": "other/lift-01/model.blend",
+    "urdf": "other/lift-01/model.urdf"
+  },
+  {
+    "id": "other/lift-02",
+    "name": "剪叉升降台早期版本",
+    "types": [
+      "prismatic",
+      "prismatic",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute",
+      "revolute"
+    ],
+    "digest": "b3c84a613d8a6161bd606187402c24c00ee11874baf1e2bb1a75710362a14cab",
+    "blend": "other/lift-02/model.blend",
+    "urdf": "other/lift-02/model.urdf"
+  },
+  {
+    "id": "other/hinge-box-03",
+    "name": "翻盖盒测试",
+    "types": [
+      "revolute",
+      "fixed"
+    ],
+    "digest": "c769d1fc375560cb446dd4cf5edbd5c290292b05882b9f733d78723b432d0893",
+    "blend": "other/hinge-box-03/model.blend",
+    "urdf": "other/hinge-box-03/model.urdf"
+  },
+  {
+    "id": "other/hinge-box-04",
+    "name": "翻盖盒测试",
+    "types": [
+      "revolute",
+      "fixed"
+    ],
+    "digest": "c65e6e239fc4f095d1445e91401cf540256fa440cc93dc2cae231f7b2f482ddd",
+    "blend": "other/hinge-box-04/model.blend",
+    "urdf": "other/hinge-box-04/model.urdf"
+  }
+]

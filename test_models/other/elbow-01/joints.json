@@ -1,0 +1,28 @@
+{
+  "links": [
+    "lower_arm",
+    "upper_arm"
+  ],
+  "joints": [
+    {
+      "name": "elbow",
+      "parent": "lower_arm",
+      "child": "upper_arm",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        130.0,
+        180.0
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        -0.4,
+        0.35
+      ]
+    }
+  ]
+}

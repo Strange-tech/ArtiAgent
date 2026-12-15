@@ -1,0 +1,122 @@
+<robot name="pixar_lamp">
+  <link name="base">
+    <visual>
+      <geometry>
+        <mesh filename="assets/meshes/base_platter.obj" />
+        </geometry>
+      <material name="gloss_white">
+        <color rgba="0.94 0.94 0.93 1" />
+        </material>
+      </visual>
+    <collision>
+      <geometry>
+        <mesh filename="assets/meshes/base_platter.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="lower_arm">
+    <visual name="lower_links">
+      <geometry>
+        <mesh filename="assets/meshes/lower_links.obj" />
+        </geometry>
+      <material name="gloss_white">
+        <color rgba="0.94 0.94 0.93 1" />
+        </material>
+      </visual>
+    <visual name="elbow_pin">
+      <geometry>
+        <mesh filename="assets/meshes/elbow_pin.obj" />
+        </geometry>
+      <material name="spring_steel">
+        <color rgba="0.74 0.75 0.77 1" />
+        </material>
+      </visual>
+    <collision name="lower_links">
+      <geometry>
+        <mesh filename="assets/meshes/lower_links.obj" />
+        </geometry>
+      </collision>
+    <collision name="elbow_pin">
+      <geometry>
+        <mesh filename="assets/meshes/elbow_pin.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="upper_arm">
+    <visual name="upper_links">
+      <geometry>
+        <mesh filename="assets/meshes/upper_links.obj" />
+        </geometry>
+      <material name="gloss_white">
+        <color rgba="0.94 0.94 0.93 1" />
+        </material>
+      </visual>
+    <visual name="wrist_pin">
+      <geometry>
+        <mesh filename="assets/meshes/wrist_pin.obj" />
+        </geometry>
+      <material name="spring_steel">
+        <color rgba="0.74 0.75 0.77 1" />
+        </material>
+      </visual>
+    <collision name="upper_links">
+      <geometry>
+        <mesh filename="assets/meshes/upper_links.obj" />
+        </geometry>
+      </collision>
+    <collision name="wrist_pin">
+      <geometry>
+        <mesh filename="assets/meshes/wrist_pin.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="shade">
+    <visual name="shade_shell">
+      <geometry>
+        <mesh filename="assets/meshes/shade_shell.obj" />
+        </geometry>
+      <material name="gloss_white">
+        <color rgba="0.94 0.94 0.93 1" />
+        </material>
+      </visual>
+    <visual name="diffuser">
+      <geometry>
+        <mesh filename="assets/meshes/shade_diffuser.obj" />
+        </geometry>
+      <material name="diffuser_white">
+        <color rgba="0.99 0.99 0.98 1" />
+        </material>
+      </visual>
+    <collision name="shade_shell">
+      <geometry>
+        <mesh filename="assets/meshes/shade_shell.obj" />
+        </geometry>
+      </collision>
+    <collision name="diffuser">
+      <geometry>
+        <mesh filename="assets/meshes/shade_diffuser.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <joint name="base_swivel" type="revolute">
+    <origin xyz="0 0.235 0" rpy="0 0 0" />
+    <parent link="base" />
+    <child link="lower_arm" />
+    <axis xyz="0 1 0" />
+    <limit effort="30" velocity="2" lower="-2.8" upper="2.8" />
+    </joint>
+  <joint name="elbow" type="revolute">
+    <origin xyz="0 0.325551 0.232414" rpy="0 0 0" />
+    <parent link="lower_arm" />
+    <child link="upper_arm" />
+    <axis xyz="1 0 0" />
+    <limit effort="20" velocity="2" lower="-1" upper="0.7" />
+    </joint>
+  <joint name="wrist" type="revolute">
+    <origin xyz="0 0.354184 0.0644506" rpy="0.75 0 0" />
+    <parent link="upper_arm" />
+    <child link="shade" />
+    <axis xyz="1 0 0" />
+    <limit effort="10" velocity="2" lower="-0.8" upper="0.8" />
+    </joint>
+  </robot>

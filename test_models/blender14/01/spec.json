@@ -1,0 +1,28 @@
+{
+  "links": [
+    "flask",
+    "cap"
+  ],
+  "joints": [
+    {
+      "name": "flip",
+      "type": "revolute",
+      "parent": "flask",
+      "child": "cap",
+      "origin_mm": [
+        0,
+        18,
+        62.3
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "limits": [
+        0,
+        1.95
+      ]
+    }
+  ]
+}

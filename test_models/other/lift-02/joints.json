@@ -1,0 +1,238 @@
+{
+  "links": [
+    "base",
+    "deck",
+    "carriage",
+    "spindle",
+    "rise1_front",
+    "fall1_front",
+    "rise2_front",
+    "fall2_front",
+    "rise1_back",
+    "fall1_back",
+    "rise2_back",
+    "fall2_back"
+  ],
+  "joints": [
+    {
+      "name": "elevation",
+      "parent": "base",
+      "child": "deck",
+      "type": "prismatic",
+      "origin_mm": [
+        32.0,
+        0.0,
+        134.47270417003347
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        -32.4970980423567,
+        23.396799346879206
+      ]
+    },
+    {
+      "name": "feed",
+      "parent": "base",
+      "child": "carriage",
+      "type": "prismatic",
+      "origin_mm": [
+        -18.0,
+        0.0,
+        20.0
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        -14.0,
+        18.000000000000004
+      ]
+    },
+    {
+      "name": "wheel",
+      "parent": "base",
+      "child": "spindle",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        0.0,
+        20.0
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        -28.274333882308138,
+        21.991148575128552
+      ]
+    },
+    {
+      "name": "rise1_pivot_front",
+      "parent": "carriage",
+      "child": "rise1_front",
+      "type": "revolute",
+      "origin_mm": [
+        -18.0,
+        -22.0,
+        20.0
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limits": [
+        -0.2831550983234775,
+        0.2834143837911215
+      ]
+    },
+    {
+      "name": "fall1_pivot_front",
+      "parent": "base",
+      "child": "fall1_front",
+      "type": "revolute",
+      "origin_mm": [
+        32.0,
+        -27.5,
+        20.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -0.2831550983234775,
+        0.2834143837911215
+      ]
+    },
+    {
+      "name": "rise2_pivot_front",
+      "parent": "fall1_front",
+      "child": "rise2_front",
+      "type": "revolute",
+      "origin_mm": [
+        -18.000000000000004,
+        -22.0,
+        77.23635208501673
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limits": [
+        -0.566310196646955,
+        0.566828767582243
+      ]
+    },
+    {
+      "name": "fall2_pivot_front",
+      "parent": "deck",
+      "child": "fall2_front",
+      "type": "revolute",
+      "origin_mm": [
+        32.0,
+        -27.5,
+        134.47270417003347
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -0.2831550983234775,
+        0.2834143837911215
+      ]
+    },
+    {
+      "name": "rise1_pivot_back",
+      "parent": "carriage",
+      "child": "rise1_back",
+      "type": "revolute",
+      "origin_mm": [
+        -18.0,
+        22.0,
+        20.0
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limits": [
+        -0.2831550983234775,
+        0.2834143837911215
+      ]
+    },
+    {
+      "name": "fall1_pivot_back",
+      "parent": "base",
+      "child": "fall1_back",
+      "type": "revolute",
+      "origin_mm": [
+        32.0,
+        27.5,
+        20.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -0.2831550983234775,
+        0.2834143837911215
+      ]
+    },
+    {
+      "name": "rise2_pivot_back",
+      "parent": "fall1_back",
+      "child": "rise2_back",
+      "type": "revolute",
+      "origin_mm": [
+        -18.000000000000004,
+        22.0,
+        77.23635208501673
+      ],
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limits": [
+        -0.566310196646955,
+        0.566828767582243
+      ]
+    },
+    {
+      "name": "fall2_pivot_back",
+      "parent": "deck",
+      "child": "fall2_back",
+      "type": "revolute",
+      "origin_mm": [
+        32.0,
+        27.5,
+        134.47270417003347
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits": [
+        -0.2831550983234775,
+        0.2834143837911215
+      ]
+    }
+  ]
+}

@@ -1,0 +1,184 @@
+{
+  "articraft": {
+    "url": "https://huggingface.co/datasets/camvsl/Articraft-10K/tree/main",
+    "archives": [
+      {
+        "file": "rec_a-benchtop-monocular-laboratory-microscope-a-hea_20260331_230942_552800_6c80d18c.tar.gz",
+        "sha256": "608943188d5e8ea3f2b4ae049152a25a9cd0446b0e29509a5e8f22e654a7d43d",
+        "files": {
+          "assets/meshes/microscope_base_shell.obj": "28e33cb9ca524fd0ac54a28037db7a6e64a94d43a91ea96927ea332e27a96a8c",
+          "assets/meshes/microscope_carriage_sleeve.obj": "51142a2dbe0177e5d39f3bc82448c55965a343cd4b780a17ef5f98c50b388d9d",
+          "assets/meshes/microscope_focus_bearing.obj": "6f960e1421f8b9c2c5104fffa2b944b4c22a384e475c62e03cb58c3a82f07e73",
+          "assets/meshes/microscope_guide_rail.obj": "19d62fdbc041236989548a1ced20144596e2c87cd215f34c8e5e66651fbccef5",
+          "assets/meshes/microscope_stage_plate.obj": "1632d8ff0ca0514131225f5d276284188e5c49c66b3c417441b7daca8b998317",
+          "model.urdf": "850c074106fd8ca877c0ab3260bccf29c2f12a0157f64e8e7fb8ae395279bfa1"
+        }
+      },
+      {
+        "file": "rec_a-casino-slot-machine-with-a-tall-cabinet-a-fron_20260401_024859_195918_39764297.tar.gz",
+        "sha256": "f1eb2b9ba3209ab41239a8ec866153d55c3c40cd1a64aa09076aa533f5508cd4",
+        "files": {
+          "assets/meshes/slot_machine_pull_handle_arm.obj": "f0d86c31187d4b6518130f034405d0619ea66fb1d9a5972ad276681fd57135b3",
+          "model.urdf": "904cb8720a7c61fd7e3ef5323d131a2b68f5bfe1a949ff7d339312b7e0da9d0a"
+        }
+      },
+      {
+        "file": "rec_a-casino-slot-machine-with-a-tall-cabinet-a-fron_20260401_030831_141551_df669af7.tar.gz",
+        "sha256": "65219337de4ee0e47cc047920e73fbaa5935385d7832d167e86e699c4d8ce442",
+        "files": {
+          "assets/meshes/slot_handle_arm.obj": "3ef0b932449575dc8054bed777a110644ef1fe011c3ffe5d68e4c96442529441",
+          "model.urdf": "588eb293ef33b66cb270da72d79ecdf4c82d64bca71a666cf1cad187ba18b1d1"
+        }
+      },
+      {
+        "file": "rec_a-classic-occ-bottle-with-articulated-cap_20260321_164200_149541_6af2da87.tar.gz",
+        "sha256": "a0665efdb328fc404736c9f998c54de918d8c0ebc9fa75e4d7cf05102e7edcfa",
+        "files": {
+          "assets/meshes/bottle_frame.obj": "d6ed3d4113134e85c67cb247f59bae7350d9410a65571d3888f14575100957a7",
+          "assets/meshes/bottle_glass.obj": "e2175f6c2d512e80bdd8f04af698535597119d807d09afcb15fd57b5972ff125",
+          "assets/meshes/cap.obj": "ce293ba76b0a5361c87acf68b8c2375e264ff4f8910ce46524c29578ab2d22c7",
+          "model.urdf": "8c7162574fcd0c589b3a0ff3c9f60b02193c97410f92b5adf46102a8b0c3c071"
+        }
+      },
+      {
+        "file": "rec_a-compact-fold-out-support-arm-with-four-short-s_20260328_165100_801243_392e4251.tar.gz",
+        "sha256": "ff2ea04b52d23e00b39228155d65b2fba239348d2d2b71babd6bc62b840777de",
+        "files": {
+          "assets/meshes/platform_bracket.obj": "3cbe87f24902af98ed521ca9bec9ade480e4907a8e96e58bf230780c50fbc554",
+          "model.urdf": "6eaabc1be3dfbcdcd32c8fb219d50cf574ec87c90dc13cf38b40a5a25da47b83"
+        }
+      },
+      {
+        "file": "rec_a-compact-office-monitor-with-a-slim-bezel-a-tel_20260407_110625_768142_efe2ae03.tar.gz",
+        "sha256": "ab446454b517769e7a6e744fc9b9da577d9d065ec660db312b0dd6fbc3c88ddd",
+        "files": {
+          "assets/meshes/monitor_foot.obj": "47da20c97d1774c57bbaa755efe383aa53749947efff1787fff3eb4e9a96805d",
+          "assets/meshes/monitor_rear_shell.obj": "0757c829fdcb8854fa995a57cd83db2184de0bfe31c20a56e31dd6c81411d2cf",
+          "model.urdf": "c525e2c1cef485c967f6b9d9a5c9132a9b17dfb738ec30baef7fa27497dd4b1a"
+        }
+      },
+      {
+        "file": "rec_a-compact-on-camera-flash-with-a-narrow-body-a-r_20260426_045857_759417_bff0fdec.tar.gz",
+        "sha256": "92bf88a54929b54354998645760c906a43907e2936a25f5b3b734376540afba2",
+        "files": {
+          "model.urdf": "b6fcaae5dc37756dd1f5f64ae7bf25852121231ef161ab24c782ebb4fb232b3e"
+        }
+      },
+      {
+        "file": "rec_a-floor-standing-drafting-table_20260401_005303_946702_7a5e6635.tar.gz",
+        "sha256": "b7e8e252a84bf08d42e004729e0b3a936ffefe0b92a2ca696ae0bede3bbbdc79",
+        "files": {
+          "assets/meshes/drafting_table_top_surface.obj": "4ff3231efa26ca0173f7a75b612746fc841a147cb4b554921153bd561b6294a4",
+          "model.urdf": "d22f3c4371eb6a9d6865f68c405f1f1c413ad8bc8b116d976f0e45b2d0703e90"
+        }
+      },
+      {
+        "file": "rec_a-freestanding-candy-vending-machine-with-a-pede_20260401_024152_525731_d8046df5.tar.gz",
+        "sha256": "e66e5fafda6b305fcdf99e974fefdcb55611709a00c8ce2cd2e6b44c8a2d2339",
+        "files": {
+          "assets/meshes/pedestal_foot.obj": "de13fb559b6bcb35bbca50e62343a6699f617dc38b09157cecfb8aeaf964da3f",
+          "assets/meshes/reservoir_shell.obj": "4329fd8bc3aa1301b9fa1547473775a929b267a5e8a76746c895ffb357914f2f",
+          "model.urdf": "a263e5840df311d5527b7ce6acf7cd1332181d9a028571ed62dfaf58c43a4fd5"
+        }
+      },
+      {
+        "file": "rec_a-front-loading-washing-machine-with-a-white-rec_20260513_002941_547341_050bf63f.tar.gz",
+        "sha256": "4ed17c95c270a79a8e395d70b4ad734272a450ce7b35372c997e9aebc2dec695",
+        "files": {
+          "assets/meshes/cabinet_mesh.obj": "a2c204c4978d2ede097a868c681fea50cd5386b77cd085106450cc29c5b3c92d",
+          "assets/meshes/door_frame_mesh.obj": "26d42277b8ce6cdddca8533434d91eaab96742e6106239794075fd41e7ba155e",
+          "assets/meshes/door_glass_mesh.obj": "f1c333d26d237edd69c1e1d9e9141b240a583c0292be4c6506c050b2499e0f7b",
+          "assets/meshes/drawer_mesh.obj": "65ffd4cc90572b4abc12a3d0c5b01e816222505e73ad3b7949752c5a4e96a9aa",
+          "assets/meshes/drum_mesh.obj": "1e6f02e6e7e06a8996d0736aae99fd9e6897f39fe298d84b010c5b953f1372b9",
+          "assets/meshes/knob_mesh.obj": "ec37317d8fd784beec44b365611d4f5c1cfb354d2605db6a5fe84fc6b82bd22f",
+          "model.urdf": "2b180276debedfd3691112bfe1d9a8434b543bbe7b4cb977ceb8a459da379842"
+        }
+      }
+    ]
+  },
+  "funcad": {
+    "url": "https://github.com/thegenlab/fun-CAD-bench-leaderboard/releases/tag/submission-202612_muse-wonder-1.0-high_cursor",
+    "download": "https://github.com/thegenlab/fun-CAD-bench-leaderboard/releases/download/submission-202612_muse-wonder-1.0-high_cursor/202612_muse-wonder-1.0-high_cursor_submission.tar.gz",
+    "sha256": "fc050a3612cb88e5ce5ba121983c1746781f337c0f43b050c14562338ac9fcc9",
+    "cases": [
+      {
+        "family": "BM01",
+        "task_position": "01",
+        "parent": "toolbox_body",
+        "child": "lid",
+        "range_policy": {
+          "mode": "bounded",
+          "tolerance_deg": [
+            5.156620156177409,
+            5.156620156177409
+          ]
+        },
+        "step_sha256": {
+          "body-001.step": "44c899c83bbc75c22fff2d22d308fad47fe32b0648f4cc20c48f5ba43280bfcb",
+          "body-002.step": "3ff1cdb302560eb5d5439b948a82734625d80fb152e85eacc7771855b3383583",
+          "body-003.step": "dde5e8ef25bad3eb3911e56db70b932d24a19247cd4f7ade9f6519109fc59120"
+        },
+        "files": {
+          "model.urdf": "7fb1f4d3978cc70cc90eb1e483cb9477ef7cedd74c430279494f3ef23dda9cbf",
+          "urdf-local_lid.stl": "79ad3d94186fa8db0da53ba5afbc1d34a075b660642817edc6b810854f6584ea",
+          "urdf-local_toolbox_body.stl": "56d57924277bed925292a02bf5e18dc737ea884d70a579a2836ac955b4265bac"
+        }
+      },
+      {
+        "family": "BM45",
+        "task_position": "27",
+        "parent": "frame",
+        "child": "door",
+        "range_policy": {
+          "mode": "coverage_only"
+        },
+        "step_sha256": {
+          "body-001.step": "ecded9a885d01896938dd7dc787f255f2e156f6fd7079e35ad30eb034c66c852",
+          "body-002.step": "01fd18633d36b2f323954a185f315863b6e89074ed3b6a143b35ab2227d804c2"
+        },
+        "files": {
+          "model.urdf": "1544597d6286ae8c14e367dcd8d55739022c993f8c620de4a5cc152b6256cf3f",
+          "urdf-local_door.stl": "bf9fa20f7063f8f163efd2db8d3c6ae8c912ed88ba2554af541bd9118748edd0",
+          "urdf-local_frame.stl": "32bb528bd5a01f25a3b2559bd6607dd6ee37f39f84809718521a1c8100f4ba33"
+        }
+      },
+      {
+        "family": "BM47",
+        "task_position": "28",
+        "parent": "stand",
+        "child": "mirror_frame",
+        "range_policy": {
+          "mode": "coverage_only"
+        },
+        "step_sha256": {
+          "body-001.step": "fac4ca805a1418ed6aae0ab4232233cde8fb711edaa001262e397360f60b0183",
+          "body-002.step": "b5c26e481db580e22645526709eb30b4ba105c68b56d2a40b391648a27e552c8",
+          "body-003.step": "d6ecffdc32f9e89f8ddddb06712eea5718570186f24c8b91650a9df79747919b"
+        },
+        "files": {
+          "model.urdf": "75882b633df8fbd2c024672368bc696cf49560e2abbc760dd514d07b1a87c9fe",
+          "urdf-local_mirror_frame.stl": "2d4d90d900ff488045e98efa772db64afaf1e6033b2851d1e683b660505c9aab",
+          "urdf-local_stand.stl": "60f401883dbc4162cdf34f6d9f03743b80c0a0820a9542cfa5773425981e80df"
+        }
+      },
+      {
+        "family": "BM49",
+        "task_position": "29",
+        "parent": "frame",
+        "child": "hook_arm",
+        "range_policy": {
+          "mode": "coverage_only"
+        },
+        "step_sha256": {
+          "body-001.step": "853f6e19723e983553deddd3259e529344e78a753134fb2e7dacb062072438e2",
+          "body-002.step": "441328dabe9be72d469f880f2da42f25631dc43272e8a7e6b81acdf0fcec39a1"
+        },
+        "files": {
+          "model.urdf": "65851a4407b1a4cd0a7daeaa85efa5e3163a346d52a8f8e2eba1172998b2a431",
+          "urdf-local_frame.stl": "76e47b60830e316f23aa0e04e208ea1bd282f34e76afe18955ee698d837bdaa0",
+          "urdf-local_hook_arm.stl": "80b9004053303c7010774847663d3508203a56e9cd1b57c4bd875483b668a415"
+        }
+      }
+    ]
+  }
+}

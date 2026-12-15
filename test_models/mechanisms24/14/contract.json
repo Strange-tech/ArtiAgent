@@ -1,0 +1,55 @@
+{
+  "edit_region": {
+    "boxes_mm": [
+      [
+        [
+          -27,
+          -27,
+          -27
+        ],
+        [
+          27,
+          27,
+          27
+        ]
+      ]
+    ],
+    "volume_tolerance_mm3": 0.04
+  },
+  "fixed_plan": {
+    "bed_mm": [
+      256,
+      256,
+      256
+    ],
+    "bed_provisional": false,
+    "process": {
+      "method": "FDM",
+      "material": "Bambu PLA Basic",
+      "external_hardware": [],
+      "printer": "Bambu Lab A1",
+      "nozzle_mm": 0.4,
+      "layer_height_mm": 0.2,
+      "bed_type": "Textured PEI Plate",
+      "profile": "0.20mm Standard @BBL A1"
+    }
+  },
+  "gap_mm": [
+    0.15,
+    0.8
+  ],
+  "tests": [],
+  "guidance": "guided",
+  "independent_c2": {
+    "seeds": [
+      19
+    ],
+    "budget": 3500,
+    "attempts": 90
+  },
+  "joint_use": {
+    "joint": {
+      "intent": "hold_angle"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "links": [
+    "housing",
+    "dial"
+  ],
+  "joints": [
+    {
+      "name": "turn",
+      "parent": "housing",
+      "child": "dial",
+      "type": "continuous",
+      "origin_mm": [
+        0.0,
+        0.0,
+        14.3
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        -3.141592653589793,
+        3.141592653589793
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+<robot name="printable_box">
+  <link name="body">
+    <visual>
+      <geometry>
+        <mesh filename="assets/meshes/body.obj" />
+        </geometry>
+      </visual>
+    <collision>
+      <geometry>
+        <mesh filename="assets/meshes/body.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="lid">
+    <visual>
+      <geometry>
+        <mesh filename="assets/meshes/lid.obj" />
+        </geometry>
+      </visual>
+    <collision>
+      <geometry>
+        <mesh filename="assets/meshes/lid.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="pin">
+    <visual>
+      <geometry>
+        <mesh filename="assets/meshes/pin.obj" />
+        </geometry>
+      </visual>
+    <collision>
+      <geometry>
+        <mesh filename="assets/meshes/pin.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <joint name="open" type="revolute">
+    <origin xyz="0 0.0224 -0.0065" rpy="0 0 0" />
+    <parent link="body" />
+    <child link="lid" />
+    <axis xyz="-1 0 0" />
+    <limit effort="1" velocity="1" lower="0" upper="1.91986" />
+    </joint>
+  <joint name="pin_reference" type="fixed">
+    <parent link="body" />
+    <child link="pin" />
+    </joint>
+  </robot>

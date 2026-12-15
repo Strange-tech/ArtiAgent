@@ -1,0 +1,24 @@
+{
+  "links": [
+    "stand",
+    "wheel"
+  ],
+  "joints": [
+    {
+      "name": "spin",
+      "type": "continuous",
+      "parent": "stand",
+      "child": "wheel",
+      "origin_mm": [
+        0,
+        -10.5,
+        47
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ]
+    }
+  ]
+}

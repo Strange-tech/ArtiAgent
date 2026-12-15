@@ -1,0 +1,70 @@
+{
+  "links": [
+    "base",
+    "lower_arm",
+    "upper_arm",
+    "shade"
+  ],
+  "joints": [
+    {
+      "name": "base_swivel",
+      "parent": "base",
+      "child": "lower_arm",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        0.0,
+        235.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits": [
+        -2.8,
+        2.8
+      ]
+    },
+    {
+      "name": "elbow",
+      "parent": "lower_arm",
+      "child": "upper_arm",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        -232.41400000000002,
+        560.551
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        -1.0,
+        0.7
+      ]
+    },
+    {
+      "name": "wrist",
+      "parent": "upper_arm",
+      "child": "shade",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        -296.86460000000005,
+        914.7350000000001
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        -0.8,
+        0.8
+      ]
+    }
+  ]
+}

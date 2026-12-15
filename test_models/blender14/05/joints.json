@@ -1,0 +1,28 @@
+{
+  "links": [
+    "cradle",
+    "kickstand"
+  ],
+  "joints": [
+    {
+      "name": "fold",
+      "parent": "cradle",
+      "child": "kickstand",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        5.75,
+        73.0
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        0.0,
+        0.87
+      ]
+    }
+  ]
+}

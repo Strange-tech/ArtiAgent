@@ -1,0 +1,49 @@
+{
+  "links": [
+    "body",
+    "lid",
+    "pin"
+  ],
+  "joints": [
+    {
+      "name": "open",
+      "parent": "body",
+      "child": "lid",
+      "type": "revolute",
+      "origin_mm": [
+        0.0,
+        6.0,
+        22.4
+      ],
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        0.0,
+        1.91986
+      ]
+    },
+    {
+      "name": "pin_reference",
+      "parent": "body",
+      "child": "pin",
+      "type": "fixed",
+      "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits": [
+        0,
+        0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,235 @@
+<robot name="white_anglepoise_lamp">
+  <link name="base">
+    <visual name="base_enamel">
+      <geometry>
+        <mesh filename="assets/meshes/base_enamel.obj" />
+        </geometry>
+      <material name="porcelain_white">
+        <color rgba="0.91 0.925 0.93 1" />
+        </material>
+      </visual>
+    <visual name="sole">
+      <geometry>
+        <mesh filename="assets/meshes/sole.obj" />
+        </geometry>
+      <material name="rubber">
+        <color rgba="0.075 0.085 0.095 1" />
+        </material>
+      </visual>
+    <visual name="pedestal">
+      <geometry>
+        <mesh filename="assets/meshes/pedestal.obj" />
+        </geometry>
+      <material name="porcelain_white">
+        <color rgba="0.91 0.925 0.93 1" />
+        </material>
+      </visual>
+    <visual name="shoulder_axle">
+      <geometry>
+        <mesh filename="assets/meshes/shoulder_axle.obj" />
+        </geometry>
+      <material name="brushed_steel">
+        <color rgba="0.48 0.51 0.54 1" />
+        </material>
+      </visual>
+    <collision name="base_enamel">
+      <geometry>
+        <mesh filename="assets/meshes/base_enamel.obj" />
+        </geometry>
+      </collision>
+    <collision name="sole">
+      <geometry>
+        <mesh filename="assets/meshes/sole.obj" />
+        </geometry>
+      </collision>
+    <collision name="pedestal">
+      <geometry>
+        <mesh filename="assets/meshes/pedestal.obj" />
+        </geometry>
+      </collision>
+    <collision name="shoulder_axle">
+      <geometry>
+        <mesh filename="assets/meshes/shoulder_axle.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="lower_arm">
+    <visual name="lower_frame">
+      <geometry>
+        <mesh filename="assets/meshes/lower_frame.obj" />
+        </geometry>
+      <material name="porcelain_white">
+        <color rgba="0.91 0.925 0.93 1" />
+        </material>
+      </visual>
+    <visual name="lower_arm_spring">
+      <geometry>
+        <mesh filename="assets/meshes/lower_arm_spring.obj" />
+        </geometry>
+      <material name="brushed_steel">
+        <color rgba="0.48 0.51 0.54 1" />
+        </material>
+      </visual>
+    <collision name="lower_frame">
+      <geometry>
+        <mesh filename="assets/meshes/lower_frame.obj" />
+        </geometry>
+      </collision>
+    <collision name="lower_arm_spring">
+      <geometry>
+        <mesh filename="assets/meshes/lower_arm_spring.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="upper_arm">
+    <visual name="upper_frame">
+      <geometry>
+        <mesh filename="assets/meshes/upper_frame.obj" />
+        </geometry>
+      <material name="porcelain_white">
+        <color rgba="0.91 0.925 0.93 1" />
+        </material>
+      </visual>
+    <visual name="upper_arm_spring">
+      <geometry>
+        <mesh filename="assets/meshes/upper_arm_spring.obj" />
+        </geometry>
+      <material name="brushed_steel">
+        <color rgba="0.48 0.51 0.54 1" />
+        </material>
+      </visual>
+    <collision name="upper_frame">
+      <geometry>
+        <mesh filename="assets/meshes/upper_frame.obj" />
+        </geometry>
+      </collision>
+    <collision name="upper_arm_spring">
+      <geometry>
+        <mesh filename="assets/meshes/upper_arm_spring.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="shade">
+    <visual name="reflector">
+      <geometry>
+        <mesh filename="assets/meshes/reflector.obj" />
+        </geometry>
+      <material name="porcelain_white">
+        <color rgba="0.91 0.925 0.93 1" />
+        </material>
+      </visual>
+    <visual name="neck">
+      <geometry>
+        <mesh filename="assets/meshes/neck.obj" />
+        </geometry>
+      <material name="porcelain_white">
+        <color rgba="0.91 0.925 0.93 1" />
+        </material>
+      </visual>
+    <visual name="rolled_rim">
+      <geometry>
+        <mesh filename="assets/meshes/rolled_rim.obj" />
+        </geometry>
+      <material name="porcelain_white">
+        <color rgba="0.91 0.925 0.93 1" />
+        </material>
+      </visual>
+    <visual name="socket">
+      <geometry>
+        <mesh filename="assets/meshes/socket.obj" />
+        </geometry>
+      <material name="rubber">
+        <color rgba="0.075 0.085 0.095 1" />
+        </material>
+      </visual>
+    <visual name="bulb">
+      <geometry>
+        <mesh filename="assets/meshes/bulb.obj" />
+        </geometry>
+      <material name="warm_bulb">
+        <color rgba="1 0.94 0.76 1" />
+        </material>
+      </visual>
+    <visual name="head_yoke">
+      <geometry>
+        <mesh filename="assets/meshes/head_yoke.obj" />
+        </geometry>
+      <material name="porcelain_white">
+        <color rgba="0.91 0.925 0.93 1" />
+        </material>
+      </visual>
+    <collision name="reflector">
+      <geometry>
+        <mesh filename="assets/meshes/reflector.obj" />
+        </geometry>
+      </collision>
+    <collision name="neck">
+      <geometry>
+        <mesh filename="assets/meshes/neck.obj" />
+        </geometry>
+      </collision>
+    <collision name="rolled_rim">
+      <geometry>
+        <mesh filename="assets/meshes/rolled_rim.obj" />
+        </geometry>
+      </collision>
+    <collision name="socket">
+      <geometry>
+        <mesh filename="assets/meshes/socket.obj" />
+        </geometry>
+      </collision>
+    <collision name="bulb">
+      <geometry>
+        <mesh filename="assets/meshes/bulb.obj" />
+        </geometry>
+      </collision>
+    <collision name="head_yoke">
+      <geometry>
+        <mesh filename="assets/meshes/head_yoke.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <link name="switch">
+    <visual name="switch_cap">
+      <geometry>
+        <mesh filename="assets/meshes/switch_cap.obj" />
+        </geometry>
+      <material name="rubber">
+        <color rgba="0.075 0.085 0.095 1" />
+        </material>
+      </visual>
+    <collision name="switch_cap">
+      <geometry>
+        <mesh filename="assets/meshes/switch_cap.obj" />
+        </geometry>
+      </collision>
+    </link>
+  <joint name="shoulder" type="revolute">
+    <origin xyz="0 -0.235 -0.035" rpy="0 0 0" />
+    <parent link="base" />
+    <child link="lower_arm" />
+    <axis xyz="1 0 0" />
+    <limit effort="8" velocity="1.5" lower="-0.3" upper="0.35" />
+    </joint>
+  <joint name="elbow" type="revolute">
+    <origin xyz="0 0.26 -0.135" rpy="0 0 0" />
+    <parent link="lower_arm" />
+    <child link="upper_arm" />
+    <axis xyz="1 0 0" />
+    <limit effort="8" velocity="1.5" lower="-0.45" upper="0.45" />
+    </joint>
+  <joint name="shade_tilt" type="revolute">
+    <origin xyz="0 0.23 0.175" rpy="0 0 0" />
+    <parent link="upper_arm" />
+    <child link="shade" />
+    <axis xyz="1 0 0" />
+    <limit effort="8" velocity="1.5" lower="-0.65" upper="0.65" />
+    </joint>
+  <joint name="power_switch" type="revolute">
+    <origin xyz="0.05 -0.27 0.04" rpy="0 0 0" />
+    <parent link="base" />
+    <child link="switch" />
+    <axis xyz="0 0 1" />
+    <limit effort="8" velocity="1.5" lower="-0.25" upper="0.25" />
+    </joint>
+  </robot>

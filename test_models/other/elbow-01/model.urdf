@@ -1,0 +1,24 @@
+<robot name="elbow_fixture"><link name="lower_arm"><visual name="arm_frame">
+      <geometry>
+        <mesh filename="meshes/arm_frame.obj" />
+        </geometry>
+      <material name="white_enamel">
+        <color rgba="0.92 0.93 0.91 1" />
+        </material>
+      </visual>
+    </link><link name="upper_arm"><visual name="arm_frame">
+      <geometry>
+        <mesh filename="meshes/arm_frame--ff06c5cdbfca.obj" />
+        </geometry>
+      <material name="white_enamel">
+        <color rgba="0.92 0.93 0.91 1" />
+        </material>
+      </visual>
+    </link><joint name="elbow" type="revolute">
+    <origin xyz="0 0.18 -0.13" rpy="0 0 0" />
+    <parent link="lower_arm" />
+    <child link="upper_arm" />
+    <axis xyz="1 0 0" />
+    <limit effort="6" velocity="1" lower="-0.4" upper="0.35" />
+    </joint>
+  </robot>
