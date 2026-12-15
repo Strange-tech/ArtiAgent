@@ -80,6 +80,7 @@ python main.py call "$R/physical" "$A" joint_analysis '{"joint":"pivot"}'
 | 查看自动分析、查原件局部材料、六向通道和单轴路径 | `joint_analysis`、`local_geometry`、`available_space`、`existing_constraints` |
 | 查截面、射线、两件关系、拓扑和连通区域 | `section`、`ray`、`pair`、`topology`、`components` |
 | 估算轴孔配合和支撑间距 | `fit`、`bearing` |
+| 匿名比较两份已编译的关节设计、记录视觉判断 | `visual_pair`、`assess_preference` |
 
 具名工具沿用同一套会话权限和审计。旧的 `generation(action="query", arguments={...})` 仍可调用。查源几何时，使用 visual 的 module 名。一个 link 只有一个 visual 时也可以直接用该 link 名。查已编译的候选时设置 `domain="build"` 并使用实际分件名。[C1 说明](../synthesis/README.md)包含示例与数学假设。
 
@@ -97,6 +98,16 @@ Agent 根据 C1 证据选择机构，在 `plan.design` 中解释采用或放弃�
 完整记录见候选 `report.json` 的 `source_replay`。工具摘要按关节列出仍可通过的偏离路径 `surviving`、越界路径 `overtravel`、受阻路径 `blocked` 和未判定路径 `unknown`。即使扩区，回放仍沿用初始冻结路径，方便逐轮比较。
 
 如有偏离路径仍然通畅，到 `joint_analysis` 中按编号找到位移、转角与关联约束，结合候选截面定位缺口，再决定是否调用修订工具或直接改稿。修改后重新编译，比较前后路径，并复查规定运动、装配、防脱和保形。只有任务要求实体止挡时才把越界当作修复目标。回放不会自动修改模型。
+
+## C2 成对偏好评审
+
+新建的 guided 实体会话中，第二份可比较的草稿调用 `compile` 后会附带 `visual_pair` 和匿名图片。相同几何跳过自动拍照。在用的 Codex 客户端看图并通过工具提交意见，无需另配视觉 API。独立调用 `main.py verify` 不会请求模型。原生基线和 `c2_only` 对照不启用这组修订工具。
+
+默认比较最近可用的草稿和新草稿，已有推荐时尽量延续上轮保留的版本。每次自动选一个靠近改动的关节。也可以从 `history` 找两份已编译的 `snapshot`，用具名 MCP 工具 `visual_pair(before, after, joint)` 指定基准、候选和关节。上排 A、下排 B 的顺序随机，并不对应提交顺序。端点图按目标姿态摆放，不能证明机构能到达该位置。
+
+模型向 `assess_preference` 提交当前 `pair_id`、`choice`（`A`、`B` 或 `tie`）、图中可见的 `view`、具体部位 `location`、依据 `reason` 和建议 `suggestion`。平局也要说明比较的位置，可以明确建议保留原状。更改设计后请重新取图。每张图只记录一次选择。
+
+`preferred_snapshot` 是视觉选择，平局时为空。`recommendation` 对照物理证据给出保留、推进或复核建议。若几何、行程、装配或制造证据退步，外观偏好无法覆盖这些结果。不按外形百分比判定美观。投票不会切换模型或消耗编译次数。需要切换时用 `select`，最终执行 `verify`。用 `review` 的 `visual_preferences` 回看决定和对应的版本。若沿用同一个 Codex 会话，评审者仍可能认出自己生成的设计。
 
 ## 按关节功能验收
 

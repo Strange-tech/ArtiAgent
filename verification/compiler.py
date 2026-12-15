@@ -78,6 +78,18 @@ def compile_design(work, *, full=False, archived_build=None):
     try:
         report["input_revision"] = revision(work)
         source = json.loads((work / "source.json").read_text())
+        from synthesis.mechanisms import resolve_mechanisms
+        from .mechanism import summary as mechanism_summary, tracking
+        contract_path = work / "constraints.json"
+        contract = json.loads(contract_path.read_text()) if contract_path.is_file() else {}
+        mechanisms = resolve_mechanisms(source, contract)
+        if mechanisms:
+            report["mechanisms"] = mechanism_summary(mechanisms)
+        frozen_path = work / "c2_contract.json"
+        if frozen_path.is_file():
+            frozen = json.loads(frozen_path.read_text())
+            if "unavailable" not in frozen and frozen.get("mechanisms", []) != mechanisms:
+                raise ValueError("Host mechanism definitions changed after freeze")
         plan = json.loads((work / "plan.json").read_text())
         parts = plan["parts"]
         from .fixed import check_fixed, groups
@@ -165,6 +177,14 @@ def compile_design(work, *, full=False, archived_build=None):
             )
         partial = set(meshes) != set(parts)
         report["missing_parts"] = sorted(set(parts) - set(meshes))
+        stage = "local_cut_quality"
+        progress(stage)
+        from synthesis.local_cut import inspect_cuts
+        process = plan.get("process")
+        nozzle = process.get("nozzle_mm") if isinstance(process, dict) else None
+        local = inspect_cuts(out, inputs=work / "inputs", line_width_mm=nozzle or .42)
+        local["scale_source"] = "nozzle" if nozzle else "provisional"
+        report[stage] = local
         stage = "orientation"
         progress(stage)
         units, unit_plan = print_units(meshes, plan)
@@ -182,7 +202,7 @@ def compile_design(work, *, full=False, archived_build=None):
         report["checks"].extend(
             inspect(
                 meshes, plan, source, partial=partial, cache=cache, progress=progress,
-                range_rules=host_policies(work, source), full=full,
+                range_rules=host_policies(work, source), full=full, mechanisms=mechanisms,
             )
         )
         from .preflight import screen
@@ -235,15 +255,26 @@ def compile_design(work, *, full=False, archived_build=None):
         report["print_directory"] = str(plates)
         stage = "plate_layout"
         progress(stage)
-        plate_checks(plates, units, unit_plan, report["checks"], partial, progress)
+        snap_profile = contract.get("snap_profile") or contract.get("pawl_probe", {}).get("profile")
+        plate_checks(plates, units, unit_plan, report["checks"], partial, progress,
+                     **({"snap_profile": snap_profile} if snap_profile is not None else {}))
+        stage = "slicing_fidelity"
+        progress(stage)
+        from .manufacturing.fidelity import scan_build
+        report.update(scan_build(out, checks=report["checks"], inputs=work / "inputs",
+                                 provisional=report["local_cut_quality"]))
+        fidelity = report[stage]
+        report["checks"].append({k: v for k, v in fidelity.items() if k != "plates"})
         # A single declared gap cannot stand in for every joint on a multi-link design.
         covered = {
             frozenset(parts[n] for n in item["parts"])
             for item in plan.get("interfaces", [])
         }
+        indirect = {name for g in mechanisms for name in g.get("virtual_outputs", [])}
         for joint in source["joints"]:
             if (
                 joint["type"] != "fixed"
+                and joint["name"] not in indirect
                 and frozenset((canonical[joint["parent"]], canonical[joint["child"]]))
                 not in covered
             ):
@@ -255,12 +286,9 @@ def compile_design(work, *, full=False, archived_build=None):
                         reason="No declared clearance interface between this joint's parent and child parts",
                     )
                 )
-        contract_path = work / "constraints.json"
-        contract = {}
         if contract_path.exists():
             from .analysis import required
 
-            contract = json.loads(contract_path.read_text())
             save(out / "constraints.json", contract)
             if partial:
                 report["checks"].append(
@@ -271,7 +299,8 @@ def compile_design(work, *, full=False, archived_build=None):
                     )
                 )
             else:
-                tests = required(meshes, plan, source, contract, progress=progress)
+                tests = required(meshes, plan, source, contract, progress=progress,
+                                 completed={g["coupled_test"] for g in mechanisms})
                 report["checks"].extend(tests)
                 screens = [
                     dict(
@@ -322,6 +351,14 @@ def compile_design(work, *, full=False, archived_build=None):
             report["checks"].append(dict(stage=stage, status="fail" if protocols["status"] == "fail" else "unknown",
                                          reason=protocols.get("reason", "Review local geometry and specimen evidence"),
                                          digital_blockers=protocols["digital_blockers"]))
+        if "snap_profile" in contract or "pawl_probe" in contract:
+            from .physics.material_profile import with_snap_material
+            plan = with_snap_material(plan, contract)
+        if "snap_profile" in contract:
+            from .physics.snap_contact import attach
+            stage = "snap_contact"
+            progress(stage)
+            attach(report, meshes, plan, contract, full, out)
         if contract.get("joint_use") or plan.get("joint_operations"):
             from .external import _measure
             from .physics.operation import evaluate_operations
@@ -329,7 +366,11 @@ def compile_design(work, *, full=False, archived_build=None):
             stage = "operation"
             progress(stage)
             report["operation"] = _measure(
-                lambda: evaluate_operations(meshes, plan, source, contract),
+                lambda: evaluate_operations(
+                    meshes, plan, source, contract,
+                    out=out if full and os.getenv("ARTIAGENT_FREE_DYNAMICS", "1") != "0" else None,
+                    cycles=int(os.getenv("ARTIAGENT_DYNAMICS_CYCLES", "3")),
+                ),
                 report.get("missing_parts", []),
             )
             # Untested clamp forces cannot certify the user-specified holding task.
@@ -357,9 +398,18 @@ def compile_design(work, *, full=False, archived_build=None):
             stage = "free_dynamics"
             progress(stage)
             report["physical_simulation"] = full_evidence(
-                meshes, plan, source, out, report["physical_simulation"]
+                meshes, plan, source, out, report["physical_simulation"], mechanisms=mechanisms
             )
-        if full and os.getenv("ARTIAGENT_ROBUSTNESS") == "1":
+            if os.getenv("ARTIAGENT_FREE_DYNAMICS") == "adaptive":
+                report["checks"].append(dict(stage="adaptive_motion", status="unknown",
+                    reason="Local reversals do not certify an uninterrupted traversal or repeated cycles.",
+                    measurement=report["physical_simulation"].get("status")))
+            if mechanisms:
+                report["checks"].extend(tracking(mechanisms, report["physical_simulation"]))
+        passive_fixed = (not partial and len(meshes) > 1 and source["joints"]
+                         and all(j["type"] == "fixed" for j in source["joints"])
+                         and os.getenv("ARTIAGENT_FREE_DYNAMICS", "1") != "0")
+        if full and (os.getenv("ARTIAGENT_ROBUSTNESS") == "1" or passive_fixed):
             from .external import robustness_probes
 
             stage = "robustness"
@@ -369,6 +419,11 @@ def compile_design(work, *, full=False, archived_build=None):
                 fine=os.getenv("ARTIAGENT_FREE_DYNAMICS") == "fine",
                 missing=report.get("missing_parts", []), compact=True,
             ))
+        if any(j["type"] == "fixed" for j in source["joints"]) and not partial:
+            from .fixed import verify_attachments
+            stage = "fixed_attachment"
+            progress(stage)
+            verify_attachments(report, meshes, plan, source)
         report["fabrication_route"] = route_evidence(report, plan, source)
         process = report["fabrication_route"].get("clearance_evidence", {})
         if process.get("process_limit") == "coupon_screen":

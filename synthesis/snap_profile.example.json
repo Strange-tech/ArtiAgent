@@ -1,0 +1,46 @@
+{
+  "manufacturing": {
+    "process": "FDM",
+    "printer": "Bambu Lab A1",
+    "material": "Bambu PLA Basic",
+    "nozzle_diameter_mm": 0.4,
+    "layer_height_mm": 0.2,
+    "nozzle_temperature_c": 220,
+    "bed_temperature_c": 55,
+    "wall_loops": 4,
+    "joint_infill_ratio": 1,
+    "annealed": false
+  },
+  "material_reference": {
+    "source": "Bambu PLA Basic TDS V3.0",
+    "density_kg_m3": 1240,
+    "youngs_modulus_xy_mpa": 2580,
+    "youngs_modulus_z_mpa": 2060,
+    "tensile_strength_xy_mpa": 35,
+    "tensile_strength_z_mpa": 31,
+    "flexural_strength_xy_mpa": 76,
+    "flexural_strength_z_mpa": 59
+  },
+  "provisional_simulation": {
+    "youngs_modulus_mpa": 1500,
+    "poisson_ratio": 0.35,
+    "screening_tensile_stress_mpa": 10,
+    "friction_coefficient": 0.3,
+    "friction_sensitivity_range": [
+      0.1,
+      0.5
+    ],
+    "calibrated": false
+  },
+  "fabrication_constraints": {
+    "radial_clearance_mm": 0.25,
+    "axial_clearance_mm": 0.3,
+    "minimum_structural_wall_mm": 1.6,
+    "build_direction_local": [
+      0,
+      0,
+      1
+    ],
+    "calibrated": false
+  }
+}

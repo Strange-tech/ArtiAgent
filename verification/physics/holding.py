@@ -10,6 +10,11 @@ import math
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+if not __package__:
+    from multi_drive import Projection
+else:
+    from .multi_drive import Projection
+
 
 def _initial(spec, joint, coordinate):
     """Return rest-to-initial transforms of all parts, including loose hardware."""
@@ -100,6 +105,55 @@ def _measure(row, joint):
         row["upper_extra"] = max(0., row["observed"][1] - hi)
 
 
+def _chart_trials(spec, joint, run, duration_s, torque_nm, force_n):
+    """Release at the assembled rest pose. Probe each basis effort separately."""
+    control = None
+    samples = [("gravity", None, 0.)]
+    for i, unit in enumerate(joint["coordinate_units"]):
+        effort = force_n if unit == "mm" else torque_nm
+        samples.extend([(f"axis{i}+", i, effort), (f"axis{i}-", i, -effort)])
+    for case, i, load in samples:
+        axis = None
+        if i is not None:
+            linear = joint["coordinate_units"][i] == "mm"
+            axis = dict(joint, axis=joint["axes"][i],
+                        type="prismatic" if linear else "revolute")
+        probe = run(spec["gravity_m_s2"], duration_s, effort=(axis, load) if axis else None)
+        chart = Projection(joint)
+        row = dict(probe, joint=joint["name"], case=case, coordinate=i, effort=load,
+                   load_unit=None if axis is None else ("N" if linear else "Nm"),
+                   unit="mixed", units=["deg" if x else "mm" for x in chart.rot],
+                   target=(np.array(joint["limits"])*chart.scale[:,None]).tolist(),
+                   duration_s=duration_s, initial_at=[0.]*chart.n, delta_vs_gravity=None)
+        origin = np.asarray(joint["origin_mm"])
+        try:
+            off = 0.
+            tilt = 0.
+            for frame in row["trace"]:
+                a, b = (frame["poses"][joint[k]] for k in ("parent","child"))
+                p, c = (Rotation.from_quat([*x[4:], x[3]]) for x in (a, b))
+                delta = p.inv().apply(np.asarray(b[:3]) + c.apply(origin) - a[:3]) - origin
+                d, theta = chart.observe((p.inv()*c).as_matrix(), delta)
+                off, tilt = max(off, d), max(tilt, math.degrees(theta))
+                frame["q"] = (chart.q*chart.scale).tolist()
+            q = np.array([f["q"] for f in row["trace"]])
+            if not len(q) or not np.allclose(q[0], 0., rtol=0., atol=1e-6):
+                raise ValueError("Missing chart release at rest")
+            row.update(end_at=q[-1].tolist(), end_drift=(q[-1]-q[0]).tolist(),
+                       observed=np.column_stack((q.min(axis=0), q.max(axis=0))).tolist(),
+                       peak_abs_drift=abs(q-q[0]).max(axis=0).tolist(),
+                       peak_off_axis_mm=off, peak_tilt_deg=tilt,
+                       scope="Unpreloaded basis loads at rest, not engaged holding evidence.")
+            if row["outcome"] == "completed":
+                if i is None:
+                    control = q[-1]
+                elif control is not None:
+                    row["delta_vs_gravity"] = (q[-1]-control).tolist()
+        except ValueError as exc:
+            row.update(outcome="inconclusive", reason=row.get("reason") or str(exc))
+        yield row
+
+
 def holding_trials(spec, run, duration_s=0.30, torque_nm=0.001, force_n=0.1):
     """Three fresh starts per joint. Completion describes simulation only.
 
@@ -112,6 +166,9 @@ def holding_trials(spec, run, duration_s=0.30, torque_nm=0.001, force_n=0.1):
             raise ValueError("Hold duration and load magnitudes must be positive and finite")
     result = []
     for joint in spec["targets"]:
+        if "axes" in joint:
+            result.extend(_chart_trials(spec, joint, run, duration_s, torque_nm, force_n))
+            continue
         linear = joint["type"] == "prismatic"
         continuous = joint["type"] == "continuous"
         scale = 1. if linear else 180 / math.pi

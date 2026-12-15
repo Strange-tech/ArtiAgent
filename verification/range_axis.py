@@ -257,6 +257,8 @@ def check_range(meshes, owners, source, bodies, distances, motions, policies=Non
     rows = []
     missing = set(meshes) != set(bodies) or set(owners) != set(meshes)
     issues = [] if missing else rest_issues(bodies)
+    linked = {r["joint"]:r for r in motions or [] if isinstance(r, dict)
+              and r.get("stage") == "motion" and r.get("mechanism")}
     for j in source["joints"]:
         if j["type"] == "fixed":
             continue
@@ -276,6 +278,15 @@ def check_range(meshes, owners, source, bodies, distances, motions, policies=Non
                 raise ValueError("Invalid joint kind or range mode")
             if missing:
                 row["reason"] = "missing_parts"
+                continue
+            if name in linked:
+                evidence = linked[name]
+                coverage = evidence["status"]
+                # An isolated sweep cannot certify stops in an operating loop.
+                status = coverage if mode == "coverage_only" or coverage == "fail" else "unknown"
+                row.update(mechanism=evidence["mechanism"], role=evidence["role"],
+                           driver=evidence["driver"], coverage=coverage, status=status,
+                           reason=evidence["reason"], scope=evidence["scope"])
                 continue
             moving = _group(j, source["joints"], owners)
             row["moving"] = sorted(moving)

@@ -175,6 +175,13 @@ def evaluate_ranges(meshes, owners, source, bodies, distances, motions, rules, *
         conditional = geometry != "pass" or bool(row.get("internal_rest_issues"))
         row.update(nominal_status=row["status"], escape=None,
                    conditional_on_seating=conditional, geometry_status=geometry)
+        if row.get("mechanism"):
+            if conditional and row["status"] != "fail":
+                row["status"] = "unknown"
+            separate_metrics(row)
+            row["nominal_reason"] = row["reason"]
+            row["reason"] = describe(row) + ". Shared path; no independent stop assumed."
+            continue
         if row["mode"] == "bounded":
             if full and row["coverage"] == "pass" and not conditional:
                 from .range_escape import search_escape

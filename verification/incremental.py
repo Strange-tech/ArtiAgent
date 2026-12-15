@@ -88,6 +88,7 @@ class Cache:
                     "rotation_contact.py",
                     "finite_motion/paths.py",
                     "dof.py",
+                    "sweep_envelopes.py",
                     "../synthesis/dof.py",
                     "motion_range.py",
                     "range_axis.py",

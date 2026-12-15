@@ -9,7 +9,7 @@ from .solids import SurfaceDistances, solid
 
 
 def inspect(meshes, plan, source, *, partial=False, cache=None, progress=None,
-            range_rules=None, full=False):
+            range_rules=None, full=False, mechanisms=()):
     solids = {n: solid(m) for n, m in meshes.items()}
     distances = SurfaceDistances(cache)
     owners = plan["parts"]
@@ -31,8 +31,11 @@ def inspect(meshes, plan, source, *, partial=False, cache=None, progress=None,
             progress("print_screening")
         return checks + print_checks(meshes, plan)
 
+    if mechanisms:
+        from .mechanism import interface_evidence
+        checks.extend(interface_evidence(checks, plan, source, mechanisms, meshes))
     motions = check_motion(meshes, owners, source, solids, distances, progress=progress,
-                           joint_stages=plan.get("joint_stages"))
+                           joint_stages=plan.get("joint_stages"), mechanisms=mechanisms)
     checks.extend(motions)
     geometry = next(c["status"] for c in checks if c["stage"] == "geometry")
     checks.extend(evaluate_ranges(meshes, owners, source, solids, distances, motions,

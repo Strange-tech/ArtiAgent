@@ -36,6 +36,9 @@ def validate_use(contract, source):
                 or (valid[name] == "prismatic" and ("external_torque_nm" in use or
                                                    use["intent"] == "hold_angle"))):
             raise ValueError(f"Invalid joint use or torque at {name}")
+    if "pawl_probe" in contract:
+        from .elastic_pawl import validate_probe
+        validate_probe(contract, source)
     settings = contract.get("preload_screen", {})
     if not isinstance(settings, dict) or set(settings) - set(DEFAULT_SCREEN):
         raise ValueError("Invalid host preload screen")
@@ -50,6 +53,12 @@ def validate_plan(plan, contract):
     uses = contract.get("joint_use", {})
     if not isinstance(ops, dict) or set(ops) != set(uses):
         raise ValueError(f"Provide plan.joint_operations for {sorted(uses)} with protocol, operation and optional fastener")
+    if "pawl_probe" in contract:
+        name = contract["pawl_probe"]["joint"]
+        proto = plan.get("joint_protocols", {}).get(name, {})
+        if (proto.get("family") not in ("indexing_gear", "ratchet") or
+                ops.get(name, {}).get("protocol") != "positive_lock"):
+            raise ValueError("A frozen pawl test needs a positive_lock wheel and stator")
     for name, item in ops.items():
         if (not isinstance(item, dict) or set(item) - {"protocol", "operation", "fastener"}
                 or not isinstance(item.get("protocol"), str)
@@ -147,7 +156,7 @@ def _joint(meshes, plan, source, name, use, op, load, settings):
                 preload=screen, lead_mm=lead)
 
 
-def evaluate_operations(meshes, plan, source, contract):
+def evaluate_operations(meshes, plan, source, contract, *, out=None, cycles=1):
     from .gravity_load import gravity_loads
     validate_use(contract, source)
     validate_plan(plan, contract)
@@ -159,7 +168,14 @@ def evaluate_operations(meshes, plan, source, contract):
         try:
             row = _joint(meshes, plan, source, name, contract["joint_use"][name], op,
                          loads[name], contract.get("preload_screen", {}))
-            if name in contract.get("joint_evidence", {}) and "demand_nm" in row:
+            if op["protocol"] == "positive_lock" and "demand_nm" in row:
+                from .positive_lock import discrete_probe
+
+                result = discrete_probe(meshes, plan, source, name, row["demand_nm"], out, cycles)
+                row.update(discrete_lock=result, reason=result["reason"])
+                if result["status"] == "supported":
+                    row.update(status="supported", holding_status="supported")
+            elif name in contract.get("joint_evidence", {}) and "demand_nm" in row:
                 from ..joint_protocols import verified_evidence, holding_evidence
                 record = verified_evidence(meshes, contract, name)
                 joint = next(j for j in source["joints"] if j["name"] == name)
@@ -175,11 +191,15 @@ def evaluate_operations(meshes, plan, source, contract):
         except (KeyError, TypeError, ArithmeticError, ValueError, RuntimeError, IndexError, OSError) as exc:
             row = dict(joint=name, protocol=op["protocol"], status="unknown",
                        holding_status="unknown", reason=str(exc))
+        probe = contract.get("pawl_probe")
+        if probe and name == probe["joint"]:
+            from .elastic_pawl import measured_probe
+            row["elastic_pawl"] = measured_probe(meshes, plan, source, probe, out)
         joints.append(row)
     return dict(status="measured" if all(r["status"] in ("conditional", "not_applicable", "supported") for r in joints)
                 else "partial", joints=joints, scope="Static nominal loads and conditional preload. "
                 "All standard MuJoCo runs are unpreloaded controls. Test retention separately. "
-                "No proof of holding, release, durability or printability.")
+                "Discrete probes cover tested loads and states only. No proof of durability or printability.")
 
 
 def summary(report):
@@ -187,6 +207,14 @@ def summary(report):
     out["joints"] = []
     for row in report.get("joints", []):
         item = {k:v for k,v in row.items() if k not in ("preload", "geometry")}
+        if "elastic_pawl" in row:
+            item["elastic_pawl"] = {k: v for k, v in row["elastic_pawl"].items()
+                                    if k != "trace"}
+        if "discrete_lock" in row:
+            # The full stage sequence lives in the trace evidence, not the
+            # prompt. Preserve actual tested loads and measured stroke.
+            item["discrete_lock"] = {k: v for k, v in row["discrete_lock"].items()
+                                     if k not in ("phases", "trace", "axial")}
         if "geometry" in row:
             g = row["geometry"]
             item["geometry"] = {k:v for k,v in g.items() if not isinstance(v, (list, dict))}

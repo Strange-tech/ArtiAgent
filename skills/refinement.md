@@ -1,5 +1,17 @@
 # C2 · Counterexample-guided refinement
 
+## Closed-loop tracking
+
+Read the declared driver and outputs. Separate motion during gravity settling from response to applied effort. Compare actual and expected increments at the measured driver position. Inspect `mechanism_tracking` IDs with `locate_witness` and `replay`. A timeout or a measurement alone does not justify a geometric repair. When a verified response contradicts the task, inspect the physical transmission chain and clearances before adding stops. After an edit, run a fresh verification. Replaying a saved frame only reproduces the earlier measurement.
+
+## Pairwise visual preference
+
+When a guided compile returns `visual_pair`, inspect the attached sheet before editing. The two rows show complete assemblies under matched cameras, neutral material and lighting. A is on top and B below. Their order is randomized. The endpoint is a prescribed pose. Look at the whole product, then the joint from the side and oblique views. Check contour continuity, how the joint meets the body, proportion, consistency of edge treatment, and unnecessary visual complexity. Judge only visible differences. Ignore rendering artifacts and diagnostic colors.
+
+Call `assess_preference(pair_id, choice, view, location, reason, suggestion)` with exactly `A`, `B` or `tie`. Use a view listed on that sheet, a specific part and edge or region, visible evidence, and the smallest change worth testing. A tie is useful. State what you compared and what to leave alone. Do not invent a defect to justify a vote. For an unavailable image request a fresh pair or report the gap. Never derive a choice from a numerical appearance score.
+
+Use `visual_pair(before, after, joint)` with two distinct compiled snapshot IDs from history to compare other finalists or another joint. Put the incumbent in before. Inspect the returned recommendation after voting. Visual preference can break a physical tie even when a silhouette metric increases. Preserve functional faces, travel, stops, assembly and manufacturing evidence. Use the existing edit and compile tools for a justified local trial. Do not create redundant variants just to get a vote. A vote never changes the active geometry. To return to an earlier draft use `select` with its snapshot. Independently verify the final choice.
+
 ## Assembly and neighbouring parts
 
 You choose which design to try and whether to keep it. The refinement tools supply measurements,

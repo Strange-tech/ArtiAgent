@@ -1,4 +1,4 @@
-"""Check prescribed single- and multi-coordinate sweeps, one joint at a time."""
+"""Check shared operating paths and any remaining independent joint sweeps."""
 
 import numpy as np
 import trimesh
@@ -12,7 +12,8 @@ from .dof import MULTI, check_joint, validate_stages
 
 
 def check_motion(meshes, owners, source, solids, distances, *, progress=None, subdivisions=2,
-                 joint_stages=None):
+                 joint_stages=None, mechanisms=()):
+    from .mechanism import joint_index, operating_paths
     checks = []
     if joint_stages is not None:
         validate_stages(dict(parts=owners, joint_stages=joint_stages), source)
@@ -20,9 +21,24 @@ def check_motion(meshes, owners, source, solids, distances, *, progress=None, su
     def add(stage, status, **details):
         checks.append(dict(stage=stage, status=status, **details))
 
+    index = joint_index(mechanisms)
+    paths = operating_paths(meshes, dict(parts=owners, joint_stages=joint_stages or {}),
+                            source, mechanisms, progress)
+    checks.extend(paths)
+    results = {r["mechanism"]:r for r in paths}
     joints = source["joints"]
     for j in joints:
         if j["type"] == "fixed":
+            continue
+        if j["name"] in index:
+            loop = index[j["name"]]
+            path = results[loop["name"]]
+            add("motion", path["status"], joint=j["name"], limits=j["limits"],
+                mechanism=loop["name"], driver=loop["driver"],
+                role="driver" if j["name"] == loop["driver"] else "follower",
+                reason=path.get("reason", "Shared prescribed path: " + path["status"]),
+                findings=path["findings"][:3], sweeps=[],
+                scope="Shared operating path; no isolated drive assumed")
             continue
         if progress:
             progress("motion/" + j["name"])
@@ -111,6 +127,6 @@ def check_motion(meshes, owners, source, solids, distances, *, progress=None, su
             scope="One prescribed joint at a time, other joints at rest",
         )
     if not any(j["type"] != "fixed" for j in joints):
-        add("motion", "unknown", reason="No movable source joint")
+        add("motion", "not_applicable" if joints else "unknown", reason="No movable source joint")
 
     return checks

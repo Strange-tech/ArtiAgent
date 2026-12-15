@@ -188,22 +188,31 @@ def pose(path, values):
     return m
 
 
-def speed(path, mesh, start, end):
-    # Enclose every descendant point by a ball about the rest origin.
-    radius = float(np.linalg.norm(mesh.vertices, axis=1).max())
-    total = 0.0
+def _sweep_bounds(path, mesh, start, end):
+    """Enclose the path in the common parent frame over one linear segment.
+
+    Walk from child to root. The child's midpoint cloud inflated by half
+    its speed bound contains all its poses over this unit-time interval.
+    A revolute joint adds |dq| times the resulting *perpendicular* radius.
+    This avoids charging a long lead screw for its length on every turn.
+    """
+    points = np.asarray(mesh.vertices)
+    speed = 0.0
     for j in reversed(path):
-        a, b = start.get(j["name"], 0.0), end.get(j["name"], 0.0)
         if j["type"] == "fixed":
             continue
+        a, b = start.get(j["name"], 0.0), end.get(j["name"], 0.0)
+        mid = (a + b) * .5
+        axis = unit(j["axis"])
         if j["type"] == "prismatic":
-            total += abs(b - a)
-            radius += max(abs(a), abs(b))
+            speed += abs(b-a)
+            points = points + axis * mid
         else:
-            p = np.linalg.norm(vec(j["origin_mm"]))
-            total += abs(b - a) * (radius + p)
-            radius += 2 * p
-    return total, radius
+            pivot = vec(j["origin_mm"])
+            radius = np.linalg.norm(np.cross(points - pivot, axis), axis=1).max()
+            speed += abs(b-a) * (float(radius) + speed * .5)
+            points = (points - pivot) @ tf.rotation_matrix(mid, axis)[:3,:3].T + pivot
+    return speed, points.min(axis=0) - .5*speed, points.max(axis=0) + .5*speed
 
 
 def _components(paths, joints, waypoints, stages):
@@ -248,13 +257,21 @@ def coupled(meshes, plan, source, waypoints):
     d = SurfaceDistances()
     findings = []
     for i, (a, b) in enumerate(zip(coordinates, coordinates[1:])):
+        bounds = {}
+
+        def envelope(name, path):
+            key = name, len(path)  # only suffixes of a given part's chain
+            if key not in bounds:
+                bounds[key] = _sweep_bounds(path, meshes[name], a, b)
+            return bounds[key]
+
         for x, y in itertools.combinations(meshes, 2):
             # Transform x into y's rest frame. Cancel the common prefix.
             left, right = paths[x], paths[y]
             while left and right and left[0] == right[0]:
                 left, right = left[1:], right[1:]
             if not left and not right:
-                if overlap(solids[x], solids[y]) > 1e-7:
+                if i == 0 and overlap(solids[x], solids[y]) > 1e-7:
                     findings.append(
                         dict(segment=i, parts=[x, y], state="blocked", fraction=0)
                     )
@@ -264,22 +281,30 @@ def coupled(meshes, plan, source, waypoints):
                 q = {k: (1 - t) * a.get(k, 0) + t * b.get(k, 0) for k in limits}
                 return np.linalg.inv(pose(right, q)) @ pose(left, q)
 
-            # The inverse of the right chain acts last, in reverse product order.
-            v, r = speed(left, meshes[x], a, b)
-            for j in right:
-                u, w = a.get(j["name"], 0), b.get(j["name"], 0)
-                if j["type"] == "prismatic":
-                    v += abs(w - u)
-                    r += max(abs(u), abs(w))
-                elif j["type"] != "fixed":
-                    p = np.linalg.norm(vec(j["origin_mm"]))
-                    v += abs(w - u) * (r + p)
-                    r += 2 * p
+            # Surface gap is invariant under the inverse right transform.
+            # Its variation is bounded by the sum of the two point speeds.
+            vx, lx, hx = envelope(x, left)
+            vy, ly, hy = envelope(y, right)
+            if np.any(lx > hy + 1e-6) or np.any(ly > hx + 1e-6):
+                continue
             state, t = path_check(
-                solids[x], solids[y], move, v, distances=d, depth=18, budget=16384
+                solids[x], solids[y], move, vx + vy, distances=d, depth=18, budget=16384
             )
             if state != "clear":
-                findings.append(dict(segment=i, parts=[x, y], state=state, fraction=t))
+                q = None
+                if t is not None:
+                    # Restore the public coordinate chart. Internal multi-axis
+                    # factors use tuple keys, which cannot be saved as JSON.
+                    q = {}
+                    for j in source["joints"]:
+                        if j["type"] == "fixed":
+                            continue
+                        name = j["name"]
+                        def at(k):
+                            return (1-t)*a.get(k, 0) + t*b.get(k, 0)
+                        q[name] = ([at((name,k)) for k in range(len(j["axes"]))]
+                                   if j["type"] in MULTI else at(name))
+                findings.append(dict(segment=i, parts=[x, y], state=state, fraction=t, coordinates=q))
     return dict(
         stage="coupled",
         status="fail"

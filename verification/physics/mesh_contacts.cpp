@@ -36,6 +36,20 @@ struct Box {
         lo = {std::min(lo.x,p.x),std::min(lo.y,p.y),std::min(lo.z,p.z)};
         hi = {std::max(hi.x,p.x),std::max(hi.y,p.y),std::max(hi.z,p.z)};
     }
+    Box world(const Pose &pose) const {
+        Box out;
+        for (int i=0;i<8;++i) {
+            Vec v{i&1 ? hi.x : lo.x,i&2 ? hi.y : lo.y,i&4 ? hi.z : lo.z};
+            out.add(pose.rotate(v)+pose.t);
+        }
+        return out;
+    }
+    bool overlaps(const Box &b) const {
+        // Include boundary touches and a floating-point cushion (millimetres).
+        for (int k=0;k<3;++k)
+            if (lo[k]>b.hi[k]+1.e-8 || b.lo[k]>hi[k]+1.e-8) return false;
+        return true;
+    }
     double dist2(Vec p) const {
         Vec a = lo-p, b = p-hi;
         return Vec{std::max(0.,std::max(a.x,b.x)),std::max(0.,std::max(a.y,b.y)),
@@ -93,6 +107,7 @@ struct Surface {
     std::vector<Triangle> triangles;
     std::vector<Node> tree;
     std::vector<Vec> samples;
+    Box envelope;
     std::map<uint64_t, History> cache;
     uint64_t id;
     Surface(const double *v, int nv, const int *faces, int nf, const double *s, int ns) {
@@ -129,7 +144,11 @@ struct Surface {
             }
         }
         for (int i=0;i<ns;++i) samples.push_back(vec(s+i*3));
-        if (!triangles.empty()) build(0,int(triangles.size()));
+        if (!triangles.empty()) {
+            build(0,int(triangles.size()));
+            envelope = tree[0].bounds;
+            for (Vec p : samples) envelope.add(p);
+        }
     }
 
     int build(int begin,int end) {
@@ -309,6 +328,35 @@ Surface *make_surface(const double *v,int nv,const int *f,int nf,const double *p
     } catch (...) {return nullptr;}
 }
 void free_surface(Surface *s) {delete s;}
+// Batch the zero-margin probes in body order, like itertools.combinations.
+// A disjoint pair of transformed AABBs cannot yield a penetrating sample.
+// Both probe directions and the full per-pair reduction remain unchanged.
+int scene_contacts(Surface **s, int count, const double *r, const double *t,
+                   int limit, int capacity, int *indices, double *out) {
+    try {
+        std::vector<Pose> poses;
+        std::vector<Box> boxes;
+        for (int i=0;i<count;++i) {
+            poses.emplace_back(r+9*i,t+3*i);
+            boxes.push_back(s[i]->envelope.world(poses.back()));
+        }
+        std::vector<Contact> rows;
+        int total=0;
+        for (int i=0;i<count;++i) for (int j=i+1;j<count;++j) {
+            if (!boxes[i].overlaps(boxes[j])) continue;
+            if (capacity-total<limit) return -2;
+            rows.clear();
+            s[i]->probe(*s[j],poses[i],poses[j],-1,0.,.6,rows);
+            s[j]->probe(*s[i],poses[j],poses[i],+1,0.,.6,rows);
+            int n=reduce(rows,limit,out+7*total);
+            if (n) {
+                *indices++=i; *indices++=j; *indices++=n;
+                total+=n;
+            }
+        }
+        return total;
+    } catch (...) {return -1;}
+}
 int pair_contacts(Surface *a, const double *ra, const double *ta,
                   Surface *b, const double *rb, const double *tb,
                   double margin,double depth,int limit,double *out) {

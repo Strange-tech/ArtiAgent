@@ -42,3 +42,36 @@ Try reusing a sound guide. For example, a wheel already guided by its hub may ne
 Use `fit` or `bearing` for dimension estimates when their assumptions hold. Share mating dimensions in `design.py`. In `plan.design` record the observed gap in constraint, chosen geometry, installation, relevant dimensions, assumptions and why a plausible alternative was rejected. Keep this rationale as text. Use only documented plan fields. No family quotas.
 
 Submit and compile. Check C2 assembly, travel, unwanted motion and connector retention separately. If a counterexample survives, consider revising the implicated support, closure or route. Replay the path and repeat prior checks. Report unknowns, especially elastic recovery, torque, wear and real printer fit.
+
+## Local snap design
+For a host snap_task, use the frozen snap_profile. The current solver covers a single two-piece Z-axis latch centered at XY = 0. Keep the original bodies, operation and edit window. Keep the structural shank thickness, radial seating clearance and axial separation specified by the host. Check the path from outside through the uncut root as well as through each moving lip. Preserve a rounded root and enough space for the arms to flex. A wider entrance at the rigid base can clear a plug while retaining the working undercut at the tip. Reduce excessive strain by extending the free span or redistributing the local profile. Preserve capture and accessible controls. Inspect actual print orientation.
+
+Declare plan.snap_fit as {"mode":"pull","flex_part":"base","petals":4,"phi_deg":45}. Use the actual arm count and the azimuth of one arm's central plane in degrees measured from +X toward +Y. Arms run from a common root up +Z. Ball mode uses snap_ball and assembly down -Z. Pull uses conical_snap and assembly up +Z. Squeeze uses the conical_snap plug/socket roles with two opposed elastic plug arms, assembly up +Z, and the extra field press_z_mm, the seated height of the exposed pads. In squeeze mode provide a physical press surface and clear space for both tabs to bend toward the axis. The hooks disengage before removal. Use the normal joint_protocols parameters only for the starter scale. Report the different functions of the lead-in, locking shoulder, compliant member and release surface in plan.design.
+
+After compile inspect snap_contact or call snap_analysis(joint="joint"). Use geometry measured on the submitted STL. Review rigid_remainder, occupied deflection space, stress and the force traces. The provisional screen uses a reversible local beam approximation. A rigid path blocked by an intended undercut, a hard obstruction outside flexible arms, and an uncalibrated strain or force prediction are distinct findings. Retain the hole, wall, fit and path checks in any revision. Verify the chosen geometry independently. Never infer fatigue life, measured recovery, strength or a load rating.
+
+### Elastic detents and ratchets
+
+For a host-frozen `pawl_probe`, keep the stator and wheel roles and the prescribed operation.
+Locate the root where the straight leaf meets its support. Keep the measured beam section clear
+of ribs and separate stops. Check that the tooth valley is reachable during insertion. Prefer a
+flat, separately assembled test coupon when a co-printed spring starts in midair. Check positive
+advance and release, and test both directions for a detent. A reverse lock also needs engagement
+and a load test. Do not substitute rigid, released rotation for a loaded pawl stroke.
+
+## Closed-loop operation
+
+Read the frozen `mechanisms` and C1 `mechanism_suggestions` before resolving
+an isolated motion obstruction. A monotone coordinate or a constant screw lead
+suggests a possible input. Only the host can declare a closed loop. With a
+declaration, preserve the driver's force or torque path and let each follower
+move through its real bearing, guide or transmission. For example, a screw
+must engage its nut while the nut slides. Cutting away a thread to let the
+screw spin against a stationary nut destroys that function.
+
+Use the declared coupled test to inspect the entire operating stroke. A
+`virtual_outputs` entry tracks two remote links, such as the platform relative
+to the base. Preserve each link and the intervening physical connections.
+Record which part the user operates, how motion reaches the output and any
+remaining assembly or contact uncertainty in `plan.design`. Keep independent
+joints outside the group under their original requirements.

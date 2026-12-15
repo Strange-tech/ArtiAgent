@@ -44,6 +44,8 @@ def _library():
     lib.free_surface.restype = None
     lib.pair_contacts.argtypes = [p, p, p, p, p, p, d, d, i, p]
     lib.pair_contacts.restype = i
+    lib.scene_contacts.argtypes = [p, i, p, p, i, i, p, p]
+    lib.scene_contacts.restype = i
     return lib
 
 
@@ -68,6 +70,9 @@ class Surface:
         ):
             raise ValueError("Expected finite xyz data and valid indexed triangles")
         f = np.ascontiguousarray(f, dtype=np.intc)
+        # Material vertices for exact step-displacement diagnostics.
+        self.vertices = v.copy()
+        self.vertices.setflags(write=False)
         with _lock:
             lib = _library()
             self._handle = lib.make_surface(
@@ -121,3 +126,42 @@ def pair(a, Ra, ta, b, Rb, tb, margin=0.0, depth=0.6, limit=12):
     if n < 0:
         raise RuntimeError("Mesh contact query failed")
     return rows[:n]
+
+
+class ContactScene:
+    """Batched zero-margin probes, no filtering by joint or part ownership."""
+
+    def __init__(self, surfaces):
+        self.surfaces = dict(surfaces)  # keep native handles alive
+        self.names = tuple(surfaces)
+        self.handles = np.array([surfaces[n]._handle for n in self.names], dtype=np.uintp)
+        self.capacity = max(64, 12 * len(self.names))
+        self.kernel = _library()
+
+    def contacts(self, poses):
+        # One shape and finiteness check per frame instead of per pair.
+        n = len(self.names)
+        rot = np.ascontiguousarray([poses[k][0] for k in self.names], dtype=float)
+        pos = np.ascontiguousarray([poses[k][1] for k in self.names], dtype=float)
+        if (rot.shape != (n, 3, 3) or pos.shape != (n, 3)
+                or not np.isfinite(rot).all() or not np.isfinite(pos).all()):
+            raise ValueError("Invalid rigid body poses")
+        while True:
+            rows = np.empty((self.capacity, 7), dtype=float)
+            indices = np.empty((self.capacity, 3), dtype=np.intc)
+            with _lock:
+                count = self.kernel.scene_contacts(
+                    self.handles.ctypes.data, n, rot.ctypes.data, pos.ctypes.data,
+                    12, self.capacity, indices.ctypes.data, rows.ctypes.data,
+                )
+            if count != -2:
+                break
+            self.capacity *= 2
+        if count < 0:
+            raise RuntimeError("Mesh contact scene query failed")
+        start = 0
+        for i, j, length in indices:
+            if start == count:
+                break
+            yield self.names[i], self.names[j], rows[start:start+length]
+            start += length

@@ -79,10 +79,12 @@ def analyze(w, op, args):
     return getattr(explore, op)(meshes, plan, source, **args)
 
 
-def required(meshes, plan, source, contract, *, progress=None):
+def required(meshes, plan, source, contract, *, progress=None, completed=()):
     rows = []
-    for item in contract.get("tests", []):
+    for idx, item in enumerate(contract.get("tests", [])):
         op = item["op"]
+        if op == "coupled" and idx in completed:
+            continue  # Already evaluated on this build as the prescribed motion.
         if progress:
             joint = item.get("args", {}).get("joint")
             progress(f"required/{op}" + (f"/{joint}" if joint else ""))

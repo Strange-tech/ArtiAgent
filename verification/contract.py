@@ -92,6 +92,9 @@ def freeze(seed, *, tolerance_mm=None, seeds=(0, 1, 2), budget=8000, attempts=18
     c = dict(version=2, source_hash=digest(src), files=fingerprint(files), targets=targets,
              seeds=list(seeds), budget=budget, attempts=attempts, hard_stops=hard_stops,
              scope='Rigid nominal geometry from rest. No forces or operational release inference.')
+    if config.exists() and "mechanisms" in data(config):
+        from synthesis.mechanisms import resolve_mechanisms
+        c["mechanisms"] = resolve_mechanisms(src, data(config))
     return dict(c, sha256=digest(c))
 
 

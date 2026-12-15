@@ -22,7 +22,8 @@ def blockers(report):
         if c["status"] == "fail" or (
             c["status"] == "unknown"
             and (
-                stage in ("geometry", "axial_escape", "thread_pull", "fixed_joint", "motion_range")
+                stage in ("geometry", "axial_escape", "thread_pull", "fixed_joint", "motion_range",
+                          "output_linkage", "mechanism_tracking", "coupled", "adaptive_motion")
                 or (stage == "fabrication_route" and not static_solid)
                 or (stage == "motion" and c.get("reason") != "No movable source joint")
                 or (multi and stage in ("assembly", "interface"))

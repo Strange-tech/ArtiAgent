@@ -27,6 +27,7 @@ REFERENCES = {
     "fdm_design_priors": "Size fits and printable features under process uncertainty.",
 }
 EDITABLE = {
+    "snap_fit",
     "joint_protocols",
     "joint_stages",
     "joint_operations",
@@ -85,14 +86,21 @@ def code():
 
 
 def validate_contract(c, src):
+    if "mechanisms" in c:
+        from synthesis.mechanisms import resolve_mechanisms
+        resolve_mechanisms(src, c)
     from verification.physics.operation import validate_use
     validate_use(c, src)
+    from synthesis.snap_fit import validate_profile
+    validate_profile(c)
     if "joint_evidence" in c:
         from verification.joint_protocols import validate_evidence
         validate_evidence(c, src)
     if set(c) - {
+        "mechanisms",
         "joint_use",
         "preload_screen",
+        "snap_profile", "snap_task", "pawl_probe",
         "joint_evidence",
         "edit_region",
         "fixed_plan",
@@ -270,6 +278,11 @@ def check_plan(plan, c):
             raise ValueError("No C1 templates in the C2-only condition")
         from verification.joint_protocols import validate_plan as validate_protocols
         validate_protocols(plan, c)
+    if "snap_fit" in plan or "snap_profile" in c:
+        from synthesis.snap_fit import declaration
+        if "snap_task" not in c:
+            raise ValueError("Provide a host snap_profile and snap_task")
+        declaration(plan, c["snap_task"])
     for interface in plan.get("interfaces", []):
         if interface.get("gap_mm") != c["gap_mm"]:
             raise ValueError("Interface must use frozen gap_mm")
@@ -389,6 +402,10 @@ def build(root, w, full):
                     "internal_rest_issues",
                     "axial_limit_status",
                     "coupled_containment",
+                    "mechanism",
+                    "driver",
+                    "role",
+                    "scope",
                     "nominal_status",
                     "status",
                     "reason",
@@ -414,6 +431,8 @@ def build(root, w, full):
                 "retention_path",
                 "disassembly",
                 "coupled",
+                "mechanism_tracking",
+                "output_linkage",
                 "assembly",
                 "motion",
                 "preservation",
@@ -594,6 +613,11 @@ def dispatch(root, mode, op, data):
     if mode == "fabrication" and op == "assess_function":
         from .assessment import assessment
         return assessment(review(root, key(read(root / "manifest.json"))), **data)
+    if mode == "fabrication" and op in ("visual_pair", "assess_preference"):
+        from .preferences import assess_preference, visual_pair
+
+        function = visual_pair if op == "visual_pair" else assess_preference
+        return function(root, **data)
     if op == "history":
         return dict(
             snapshots=candidate_history(root),
@@ -668,6 +692,13 @@ def dispatch(root, mode, op, data):
         (root / "current").write_text(w.name)
         return result
     c = read(root / "seed/constraints.json")
+    if op == "snap_analysis":
+        w = work(root)
+        r = read(w/"report.json")
+        if (set(data) != {"joint"} or data["joint"] not in read(w/"plan.json").get("joint_protocols", {})
+                or revision(w) != r.get("input_revision") or not r.get("snap_contact")):
+            raise ValueError("Compile the current snap candidate before querying its declared joint")
+        return r["snap_contact"]
     if op == "joint_template":
         from modeling.joint_assets import definition
         from synthesis.joint_catalog import FAMILIES
@@ -749,6 +780,9 @@ def dispatch(root, mode, op, data):
             raise ValueError("Supply witness_id alone. Path, joint and landmarks are frozen.")
         ident = data["witness_id"]
         evidence = locate(root, ident)
+        if evidence["kind"] == "mechanism_tracking" and op not in ("locate_witness", "replay"):
+            raise ValueError("Use locate_witness and replay for recorded motion. After edit_native, "
+                             "run a new verification. A tracking sample is not an axial stop.")
         if op == "range_extent":
             from verification.range_extent import measure
             return dict(measure(w, evidence), witness_id=ident, revision=revision(w))
@@ -919,6 +953,12 @@ def call(root, anchor, op, data):
             if tree(root / "seed") != m["seed"] or code() != m["sdk"]:
                 raise ValueError("Frozen state changed during execution")
             event["snapshots"] = snapshots(root, m["mode"], op, result)
+            if op in ("compile", "verify"):
+                result["snapshot"] = event["snapshots"][0]["snapshot"]
+            if op in ("compile", "visual_pair"):
+                from .preferences import attach
+
+                attach(root, event, result)
             # The frozen guides can be reproduced from the SDK. Record what the
             # agent read without duplicating the entire handbook on every call.
             event["result"] = (
@@ -957,6 +997,10 @@ def review(root, anchor, expected_head=None):
         current_verification=False,
         print_ready=False,
     )
+    if m["mode"] == "fabrication":
+        from .preferences import recorded_votes
+
+        out["visual_preferences"] = recorded_votes(root, events)
     if verified:
         w = work(root)
         result = verified["result"]

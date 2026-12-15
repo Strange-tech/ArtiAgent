@@ -82,6 +82,12 @@ def analyze(work, *, region=None):
 
     source = read("source.json")
     contract = read("constraints.json")
+    from .mechanisms import resolve_mechanisms, suggest_mechanisms
+    mechanisms = resolve_mechanisms(source, contract)
+    roles = {n: dict(name=m["name"], driver=m["driver"],
+                     role="driver" if n == m["driver"] else "follower",
+                     measured_output=n in m["outputs"], virtual_output=n in m.get("virtual_outputs", []))
+             for m in mechanisms for n in [m["driver"], *m["followers"]]}
     if region is None:
         region = read("edit_region.json")
     from verification.motion_range import policies
@@ -95,6 +101,12 @@ def analyze(work, *, region=None):
             continue
         name = joint["name"]
         row = analyze_joint(work, joint, region, wall, gap, rules[name])
+        if name in roles:
+            row["mechanism"] = roles[name]
+            row["isolated_probe"] = dict(state=row["state"], reason=row.get("reason"),
+                                         scope="Other coordinates fixed", diagnostic_only=True)
+            if row["state"] not in ("unknown", "unsupported"):
+                row.update(state="coupled", reason="Evaluate the shared path. Isolated obstructions are diagnostic.")
         use = contract.get("joint_use", {}).get(name)
         if use:
             row["operation"] = operation_options(
@@ -103,6 +115,8 @@ def analyze(work, *, region=None):
         rows.append(row)
     return dict(
         version=2,
+        mechanisms=[{k:v for k,v in m.items() if k != "waypoints"} for m in mechanisms],
+        mechanism_suggestions=suggest_mechanisms(source, contract),
         verified=False,
         stock_allowance_mm=wall,
         gap_mm=gap,
@@ -136,7 +150,8 @@ def summary(report):
     for j in report["joints"]:
         row = {
             k: j[k]
-            for k in ("joint", "joint_type", "state", "reason", "local_to_world", "operation", "guidance")
+            for k in ("joint", "joint_type", "state", "reason", "local_to_world", "operation",
+                      "guidance", "mechanism", "isolated_probe")
             if k in j
         }
         if "travel" in j:
@@ -148,8 +163,8 @@ def summary(report):
                 dict(kind=n["kind"], directions=n["directions"])
                 for n in m.get("needs", [])
             ],
-            target_obstructions=m.get("target_obstructions", []),
-            possible_overtravel=m.get("limit_overtravel", []),
+            target_obstructions=[] if j.get("mechanism") else m.get("target_obstructions", []),
+            possible_overtravel=[] if j.get("mechanism") else m.get("limit_overtravel", []),
             unknown_paths=len(m.get("untested_or_unknown", [])),
         )
         layouts = j.get("mechanisms", {})

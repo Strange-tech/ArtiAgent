@@ -26,7 +26,7 @@ def print_mesh(mesh, angles):
     return rotated.apply_translation(offset)
 
 
-def inspect_slice(path, *, expected_units=None):
+def inspect_slice(path, *, expected_units=None, snap_profile=None):
     """Read the actual plate commands and effective profiles without launching a slicer."""
     with zipfile.ZipFile(path) as archive:
         jobs = [i for i in archive.infolist() if i.filename.endswith(".gcode")]
@@ -35,14 +35,20 @@ def inspect_slice(path, *, expected_units=None):
         digest = hashlib.sha256()
         deposited = False
         features = set()
+        temperatures, wall_targets = [None, None], set()
         with archive.open(jobs[0]) as stream:
             for line in stream:
                 digest.update(line)
                 if line.startswith((b"; FEATURE:", b";TYPE:")):
-                    features.add(
-                        line.split(b":", 1)[1].strip().decode(errors="replace")
-                    )
+                    feature = line.split(b":", 1)[1].strip().decode(errors="replace")
+                    features.add(feature)
+                    if snap_profile is not None and feature in ("Inner wall", "Outer wall"):
+                        wall_targets.add(tuple(temperatures))
                 cmd = line.split(b";", 1)[0].strip()
+                if snap_profile is not None and cmd.startswith(b"M1"):
+                    target = re.match(rb"M(104|109|140|190)\s+.*?S([\d.]+)", cmd)
+                    if target:
+                        temperatures[int(target[1] in (b"140", b"190"))] = float(target[2])
                 if (
                     not deposited
                     and re.match(rb"G[123]\s", cmd)
@@ -78,6 +84,21 @@ def inspect_slice(path, *, expected_units=None):
                 support_used=stats.get("support_used"),
                 warnings=[dict(w.attrib) for w in plate.findall("warning")],
             )
+        extra = ()
+        if snap_profile is not None:
+            from .bambu_profile import snap_settings, validate_snap_a1
+            validate_snap_a1(profile, snap_profile)
+            job = snap_profile["manufacturing"]
+            requested = job["nozzle_temperature_c"], job["bed_temperature_c"]
+            if wall_targets != {requested}:
+                raise ValueError(f"Snap wall temperatures: expected {requested}, got {wall_targets}")
+            extra = tuple(k for settings in snap_settings(snap_profile).values() for k in settings)
+            audit["snap_settings"] = dict(
+                status="verified", infill_scope="whole_plate", joint_infill_ratio=job["joint_infill_ratio"],
+                wall_setpoints_c=dict(nozzle=requested[0], bed=requested[1]),
+                scope="3MF effective settings and wall command setpoints. Joint fill applies "
+                      "to all parts. Actual temperatures, local wall count and density are unmeasured.",
+            )
         return dict(
             **audit,
             toolpath_sha256=digest.hexdigest(),
@@ -94,15 +115,56 @@ def inspect_slice(path, *, expected_units=None):
                     "enable_support",
                     "sparse_infill_density",
                     "filament_density",
+                    *extra,
                 )
             },
         )
 
 
-def slice_plates(out, files, *, preset=None):
+def slice_diagnostics(path):
+    """Read the per-invocation Bambu sidecar, even on nonzero CLI exits."""
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_bytes())
+        if not isinstance(data, dict):
+            raise ValueError("Expected a result object")
+    except (OSError, ValueError) as exc:
+        return {"parse_error": str(exc)}
+    messages = []
+    plates = data.get("sliced_plates") or []
+    if not isinstance(plates, list):
+        return {"parse_error": "Expected sliced_plates array"}
+    for plate in plates:
+        if not isinstance(plate, dict):
+            continue
+        for key in ("error_string", "error_message", "warning_message"):
+            msg = str(plate.get(key) or "").strip()
+            if not msg:
+                continue
+            finding = dict(message=msg, field=key, plate=plate.get("id"))
+            part = re.search(r"(?im)^\s*Object:\s*([^\r\n]+)", msg)
+            height = re.search(r"empty layer between\s+([0-9.]+)\s+and\s+([0-9]+(?:\.[0-9]+)?)", msg, re.I)
+            if part:
+                finding["print_unit"] = part[1].strip()
+            if height:
+                try:
+                    low, high = map(float, height.groups())
+                    if 0 <= low < high < 1e6:
+                        finding.update(kind="empty_layer", z_mm=[low, high], frame="build_plate")
+                except ValueError:
+                    pass
+            messages.append(finding)
+    return dict(file=path.name, return_code=data.get("return_code"),
+                reason=data.get("error_string"), messages=messages)
+
+
+def slice_plates(out, files, *, preset=None, snap_profile=None):
     from .bambu_profile import resolve_a1, validate_a1
 
     preset = preset or os.getenv("ARTIAGENT_BAMBU_PRESET")
+    if snap_profile is not None and not preset:
+        preset = "a1-pla"
     if preset and preset != "a1-pla":
         return [
             dict(stage="slice", status="unknown", reason=f"Unknown preset {preset}")
@@ -122,7 +184,7 @@ def slice_plates(out, files, *, preset=None):
     )
     if preset:
         try:
-            settings = resolve_a1(out / "profiles")
+            settings = resolve_a1(out / "profiles", snap_profile=snap_profile)
         except (OSError, ValueError, KeyError, IndexError) as exc:
             return [dict(stage="slice", status="unknown", reason=str(exc))]
     elif all(os.getenv(k) for k in keys[1:]) and (
@@ -144,9 +206,14 @@ def slice_plates(out, files, *, preset=None):
     for index, file in enumerate(files):
         name = Path(file).stem
         target = out / (name + ".sliced.3mf")
+        diag = {}
+        sidecar = out / "result.json"
+        archive = out / (name + ".slice.json")
         try:
-            if target.exists():
+            if target.exists() or archive.exists():
                 raise ValueError("Require a fresh output directory for slicing")
+            if sidecar.exists():
+                raise ValueError("Unattributed slicer result.json in plate directory")
             proc = subprocess.run(
                 [
                     exe,
@@ -173,13 +240,16 @@ def slice_plates(out, files, *, preset=None):
             )
             log = proc.stdout + proc.stderr
             (out / (name + ".slice.log")).write_text(log)
+            if sidecar.is_file():
+                sidecar.replace(archive)
+                diag = slice_diagnostics(archive)
             if proc.returncode < 0:
                 results.append(
                     dict(
                         stage="slice",
                         plate=name,
                         status="fail",
-                        error=f"Bambu Studio terminated by signal {-proc.returncode}. Inspect the OS crash report.",
+                        diagnostics=diag, error=f"Bambu Studio terminated by signal {-proc.returncode}. Inspect the OS crash report.",
                     )
                 )
                 results.extend(
@@ -192,8 +262,10 @@ def slice_plates(out, files, *, preset=None):
                     for other in files[index + 1 :]
                 )
                 break
-            if proc.returncode:
-                raise ValueError(log[-600:] or f"Slicer exited {proc.returncode}")
+            if proc.returncode or diag.get("return_code") not in (None, 0, "0"):
+                details = [r["message"] for r in diag.get("messages", [])]
+                details.extend([diag.get("reason"), log[-600:]])
+                raise ValueError(" | ".join(x for x in details if x) or f"Slicer exited {proc.returncode}")
             expected = None
             if preset:
                 with zipfile.ZipFile(out / file) as plate:
@@ -203,7 +275,7 @@ def slice_plates(out, files, *, preset=None):
                 ]
                 if not expected:
                     raise ValueError("No input print units")
-            evidence = inspect_slice(target, expected_units=expected)
+            evidence = inspect_slice(target, expected_units=expected, snap_profile=snap_profile)
             if preset:
                 validate_a1(evidence["profile"])
             results.append(
@@ -211,7 +283,7 @@ def slice_plates(out, files, *, preset=None):
                     stage="slice",
                     plate=name,
                     status="pass",
-                    file=target.name,
+                    file=target.name, diagnostics=diag,
                     **evidence,
                 )
             )
@@ -226,6 +298,9 @@ def slice_plates(out, files, *, preset=None):
             KeyError,
         ) as exc:
             results.append(
-                {"stage": "slice", "plate": name, "status": "fail", "error": str(exc)}
+                {"stage": "slice", "plate": name, "status": "fail", "error": str(exc), "diagnostics": diag}
             )
+    # Keep Bambu's original name for existing single-plate report viewers.
+    if len(files) == 1 and results and results[0].get("diagnostics", {}).get("file"):
+        sidecar.write_bytes(archive.read_bytes())
     return results

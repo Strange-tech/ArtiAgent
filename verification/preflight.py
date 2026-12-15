@@ -49,6 +49,11 @@ def screen(work, samples=9):
         raise ValueError("Include both range endpoints")
     work = Path(work)
     source = json.loads((work / "source.json").read_text())
+    from synthesis.mechanisms import resolve_mechanisms
+    from .mechanism import joint_index
+    host = work / "constraints.json"
+    groups = resolve_mechanisms(source, json.loads(host.read_text())) if host.exists() else []
+    linked = joint_index(groups)
     region_path = work / "edit_region.json"
     region = json.loads(region_path.read_text()) if region_path.exists() else None
     allowed, tol = allowed_region(region) if region is not None else (None, 0.0)
@@ -107,9 +112,27 @@ def screen(work, samples=9):
 
     for a, b in itertools.combinations(bodies, 2):
         check(a, b, np.eye(4), None, 0.0)
+    if groups and bodies:
+        from .explore import chains, pose
+        paths = chains(source)
+        for group in groups:
+            # Work in the second link's rest frame. Both owners follow the
+            # same configuration, including ancestors above a loop joint.
+            seen = set()
+            for i, q in enumerate(group["waypoints"]):
+                world = {n: pose(paths[n], q) for n in bodies}
+                for a, b in itertools.combinations(bodies, 2):
+                    if (a,b) in seen:
+                        continue
+                    before = len(hits)
+                    check(a, b, np.linalg.inv(world[b]) @ world[a], group["driver"], q[group["driver"]])
+                    if len(hits) != before:
+                        seen.add((a,b))
+                        hits[-1].update(mechanism=group["name"], waypoint=i, coordinates=q,
+                                        bounds_frame=b)
     chart_counts = {}
     for j in source.get("joints", []):
-        if j["type"] == "fixed" or not bodies:
+        if j["type"] == "fixed" or not bodies or j["name"] in linked:
             continue
         moving = {j["child"]}
         for edge in source["joints"]:
@@ -155,7 +178,8 @@ def screen(work, samples=9):
         repairs=repairs,
         protected_conflicts=hits,
         feasible=False if hits else None,
-        scope="Rest and sampled single-joint poses under the original per-link volume tolerance. No witness does not establish feasibility. Repaired inputs require review.",
+        scope="Rest, declared coupled waypoints and other sampled single-joint poses. No witness does not establish feasibility. Repaired inputs require review.",
+        **({"coupled_samples": {g["name"]:len(g["waypoints"]) for g in groups}} if groups else {}),
         samples_per_joint=samples if region is not None else 0,
         **({"multi_dof_samples": chart_counts} if chart_counts else {}),
         protected_screen=("partial" if invalid else "checked")

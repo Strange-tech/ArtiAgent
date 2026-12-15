@@ -105,6 +105,11 @@ def route_evidence(report, plan, source):
     co = groups(plan)
     mode = "sequential" if not co else "print_in_place" if len(plan["assembly"]) == 1 else "hybrid"
     stages = ["geometry", "print_export", "plate_layout", "slice", "assembly", "build_volume"]
+    # Do not retroactively invent observations for pre-fidelity archives.
+    if any(c["stage"] == "slicing_fidelity" for c in checks):
+        stages.append("slicing_fidelity")
+    if report.get("snap_contact"):
+        stages.append("snap_contact")
     gates = {s: combine([r for r in checks if r["stage"] == s]) for s in stages}
     if report.get("missing_parts"):
         gates["inventory"] = "fail"

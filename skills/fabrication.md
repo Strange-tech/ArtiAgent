@@ -58,3 +58,20 @@ first release, printed thread fit, elastic recovery, holding load and magnetic
 retention where applicable. Never substitute a nominal design dimension for a
 coupon observation. Never trade one mechanism for another solely to reduce the
 count of unknowns.
+
+Read slicing_fidelity after compile and verify. Inspect the layer range, parts and assembly-frame bounds. Missing cut stock means repeated disagreement between a CAD contour, interior residual probes and commanded model paths. Rework the specific area, then check local stock, coverage, both stops and placement again. Repeated contour loss alone can reflect a taper or layer placement. A filled gap probe needs investigation for unwanted joining, not an assertion of fusion. Inspect unknowns and first-release evidence separately. A completed slice or clean sampled screen cannot certify strength or print readiness.
+
+### Closed-loop evidence
+
+For a declared closed loop, inspect the frozen driver, followers, outputs and
+coupled waypoints. Compare three observations separately. Can the prescribed
+path clear the assembly? Does applying effort at the driver move the outputs?
+How closely does the measured trajectory follow the reference at the same
+driver position? A follower may obstruct an isolated sweep. Diagnose an
+operating conflict on the shared path before changing that geometry.
+
+Do not prescribe follower positions in the free-body trial. If settling ends
+before loading or the solver exhausts its budget, report the missing drive
+evidence. Keep every mating interface, retention, installation and fabrication
+check. Report deviations in mm or degrees with their location and direction.
+Use only explicit host tolerances for a task-specific deviation verdict.

@@ -10,11 +10,13 @@ from itertools import product
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from synthesis.dof import MULTI, validate_chart
 from ..fixed import groups
 from ..solids import unit
+from .material_profile import DEFAULT_DENSITY_KG_M3
 
 
-DENSITY = 1260.0  # kg/m³, same solid PLA reference as free.describe
+DENSITY = DEFAULT_DENSITY_KG_M3
 GRAVITY = np.array([0., 0., -9.81])
 
 
@@ -62,12 +64,84 @@ def _samples(active):
     return np.unique(np.vstack((np.zeros(n), poses)), axis=0)
 
 
+def _factor_charts(source, plan):
+    """Virtual *measurement* frames for static moments, never solver joints.
+
+    Ordered intrinsic rotations share one pivot. Earlier factors carry the
+    intermediate stages and all downstream hardware. A missing intermediate
+    solid is a massless frame, not a fabricated component.
+    """
+    links = dict.fromkeys(source["links"])
+    owners, order, charts = dict(plan["parts"]), [], {}
+    for j in source["joints"]:
+        if j["type"] not in MULTI:
+            order.append(j)
+            continue
+        axes, ranges = validate_chart(j)
+        name, parent = j["name"], j["parent"]
+        factors = []
+        for i, (axis, limits, unit_name) in enumerate(zip(axes, ranges, j["coordinate_units"])):
+            child = j["child"] if i+1 == len(axes) else (name, i)
+            links[child] = None
+            key = (name, i)
+            order.append(dict(name=key, axis=axis, origin_mm=j["origin_mm"],
+                              type="prismatic" if unit_name == "mm" else "revolute",
+                              limits=limits, parent=parent, child=child))
+            factors.append(key)
+            parent = child
+        charts[name] = factors
+        for part, stage in plan.get("joint_stages", {}).get(name, {}).items():
+            if (not isinstance(stage, int) or not 1 <= stage < len(axes)
+                    or owners[part] != j["child"]):
+                raise ValueError(f"Bad stage assignment for {part}")
+            owners[part] = (name, stage - 1)
+    return links, order, owners, charts
+
+
+def _combine_loads(results, charts, loads, coordinates, rest):
+    """Report each coordinate and the norm of simultaneous like-unit efforts."""
+    def pose(index):
+        data = {k:float(v[index]) for k,v in coordinates.items() if not isinstance(k, tuple)}
+        data.update({k: [float(coordinates[n][index]) for n in ns] for k, ns in charts.items()})
+        return data
+
+    for item in results.values():
+        item["pose"] = pose(item.pop("_peak"))
+    for name, keys in charts.items():
+        items = [results.pop(key) for key in keys]
+        out = dict(items[0], axes=items)
+        for unit_name in ("nm","n"):
+            peak = "peak_abs_" + unit_name
+            start = "rest_" + unit_name
+            values = [loads[k] for k, item in zip(keys, items) if item[peak] is not None]
+            if not values:
+                out[peak] = out[start] = None
+                continue
+            magnitude = np.linalg.norm(values, axis=0)
+            # Intrinsic XYZ torque coordinates are projections onto a skew
+            # basis. Solve the Gram system for a single spherical carrier.
+            if len(values) == 3 and all(x["carried_parts"] == items[0]["carried_parts"] for x in items):
+                y = coordinates[keys[1]]
+                if np.any(abs(np.cos(y)) < 1e-7):
+                    raise ValueError("Singular intrinsic rotation chart in gravity sweep")
+                a, b, c = values
+                magnitude = np.sqrt(b*b + a*a + ((c-a*np.sin(y))/np.cos(y))**2)
+            i = int(magnitude.argmax())
+            out[peak], out[start] = float(magnitude[i]), float(magnitude[rest])
+            out["pose_"+unit_name] = pose(i)
+        out["pose"] = out.get("pose_nm",out.get("pose_n"))
+        out["scope"] += " Chart entries give per-axis and sampled simultaneous norms. "                         "Staged carriers have distinct generalized loads, not one clamp torque."
+        results[name] = out
+    return results
+
+
 def _measure(meshes, plan, source):
-    root, order = _tree(source)
+    root, _ = _tree(source)
+    links, order, owners, charts = _factor_charts(source, plan)
+    _, order = _tree(dict(links=links, joints=order))
     active = [j for j in order if j["type"] != "fixed"]
     if not active:
         return {}
-    owners = plan["parts"]
     if set(owners) != set(meshes):
         raise ValueError("All printed parts require geometry and a nominal owner")
     groups(source, plan)  # verify fixed-link fusions and complete link coverage
@@ -103,19 +177,20 @@ def _measure(meshes, plan, source):
 
     # Accumulate the first mass moments of descendants into each parent,
     # including hardware on its declared side of each joint exactly once.
-    mass = dict.fromkeys(source["links"], 0.)
+    mass = dict.fromkeys(links, 0.)
+    density = plan.get("_snap_material", {}).get("density_kg_m3", DENSITY)
     moments = {link: np.zeros_like(g[root]) for link in mass}
     carried = {link: [] for link in mass}
     for part, link in owners.items():
         mesh = meshes[part]
         if not mesh.is_volume or not np.isfinite(mesh.center_mass).all():
             raise ValueError(f"Invalid solid {part}")
-        m = float(mesh.volume) * DENSITY * 1e-9
+        m = float(mesh.volume) * density * 1e-9
         mass[link] += m
         moments[link] += m * np.asarray(mesh.center_mass)
         carried[link].append(part)
 
-    results = {}
+    results, loads = {}, {}
     for j in reversed(order):
         a, b = j["parent"], j["child"]
         name = j["name"]
@@ -134,15 +209,16 @@ def _measure(meshes, plan, source):
             if not np.isfinite(load).all():
                 raise ValueError(f"Non-finite load for {name}")
             i = int(np.argmax(np.abs(load)))
+            loads[name] = load
             results[name] = dict(
                 status="measured", samples=len(poses),
                 peak_abs_nm=None if linear else float(abs(load[i])),
                 rest_nm=None if linear else float(load[rest]),
                 peak_abs_n=float(abs(load[i])) if linear else None,
                 rest_n=float(load[rest]) if linear else None,
-                pose={key: float(q[i]) for key, q in coordinates.items()},
+                _peak=i,
                 carried_parts=sorted(carried[b]), mass_kg=mass[b],
-                density_kg_m3=DENSITY, gravity_m_s2=GRAVITY.tolist(),
+                density_kg_m3=density, gravity_m_s2=GRAVITY.tolist(),
                 scope="Nominal gravity only, fixed base, solid PLA, declared ownership "
                       "and fixed attachments assumed. Pose in rad or mm. Sampled lower "
                       "bound on nominal peak, no collision, retention or holding proof.",
@@ -150,7 +226,7 @@ def _measure(meshes, plan, source):
         mass[a] += mass[b]
         moments[a] += moment
         carried[a].extend(carried[b])
-    return results
+    return _combine_loads(results, charts, loads, coordinates, rest)
 
 
 def gravity_loads(meshes, plan, source):

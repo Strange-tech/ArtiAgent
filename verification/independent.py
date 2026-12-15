@@ -62,7 +62,7 @@ def preflight_digest():
         "connector_retention",
         "motion_coverage", "endpoint_contact", "rotation_contact", "dof", "../synthesis/dof",
         "motion_range", "range_axis", "range_escape", "independent",
-        "solids",
+        "solids", "explore", "mechanism", "../synthesis/mechanism_contract",
         "contract",
     ]
     names += ["finite_motion/" + p.stem for p in sorted((here / "finite_motion").glob("*.py"))]
@@ -115,10 +115,14 @@ def preflight(b, frozen, *, ranges_only=False):
             x["status"] for x in assembly if x["stage"] == "assembly"
         )
     if not partial:
+        mechanisms = frozen.get("mechanisms", [])
+        if mechanisms:
+            from .mechanism import interface_evidence
+            checks.extend(interface_evidence(checks, plan, source, mechanisms, meshes))
         motions = check_motion(meshes, owners, source, bodies, distances,
-                               joint_stages=plan.get("joint_stages"))
+                               joint_stages=plan.get("joint_stages"), mechanisms=mechanisms)
         checks.extend(motions)
-        out["motion"] = {x["joint"]: x["status"] for x in motions if "joint" in x}
+        out["motion"] = {x["joint"]: x["status"] for x in motions if x["stage"] == "motion"}
         for t in ([] if ranges_only else frozen["targets"]):
             out["support"][t["joint"]] = support(meshes, owners, t)
     ranges = (unavailable(source, rules, "Incomplete assembly") if partial else
@@ -176,7 +180,9 @@ def contexts(b, frozen, base):
         excluded = set(support_row["supporting_parts"])
         connectors = sorted({x["part"] for x in inv["candidates"]} - excluded)
         # A verified sweep certifies all prefixes from zero only when it contains zero.
-        nominal = r["motion"] == "pass" and t["required"][0] <= 0 <= t["required"][1]
+        # Coupled sweeps do not clear single-coordinate prefixes for escape searches.
+        nominal = (r["motion"] == "pass" and not base["ranges"][j].get("mechanism")
+                   and t["required"][0] <= 0 <= t["required"][1])
         r.update(
             state="ready",
             target=dict(
@@ -351,6 +357,7 @@ def summarize(out):
         )
     status = combine(
         [base["geometry"], base["assembly"]]
+        + [c["status"] for c in base["checks"] if c["stage"] == "output_linkage"]
         + [r["motion_range"]["status"] for r in rows]
         + [
             r[k]

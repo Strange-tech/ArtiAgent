@@ -13,6 +13,35 @@
 
 ## 验证证据
 
+### 根据机构选择局部往返试验
+
+在已有构建上运行以下命令。规划和仿真各用一个新目录。对于已声明单输入联动关系的机构，验证器读取原合同。对于已有联动路径但还没有驱动声明的旧模型，参考[剪叉台示例](../examples/closed_loop/README.md)补充 `--mechanisms`。
+
+```sh
+python main.py c2-evaluate "$BUILD" --adaptive-plan --output "$RUN/plan"
+python main.py c2-evaluate "$BUILD" --adaptive --output "$RUN/probes"
+```
+
+[选点程序](physics/critical.py)先找有限行程端点、从动件换向、停歇段、传动比突变、重力负载峰值和方向变化，再寻找不同零件表面的间隙谷值。连续旋转关节按周期处理。短行程可从中间分别向两端测试，长行程会在缺少内部特征时补测中段。若同一对零件多次出现相同相对姿态，优先测靠近行程中部的一处，其他位置列入 `other_occurrences_unverified`。采样分辨率、峰值显著性和合并距离只用于安排试验。未采到的状态仍可能出现问题。
+
+[起点检查](physics/local_geometry.py)按原始运动学摆放每个实体，核对碰撞和初始间隙。施力前先加载重力。驱动件靠近目标并到达后，立即反向施力。每段都要求在施力后到达目标，并有接触记录。重力提前越过目标、数值中断或时间用尽都会在报告中说明。多轴关节仍使用原有的多轴试验。
+
+- `adaptive/selection.json` 记录各驱动件选了哪些起点及原因。程序对每次局部测试使用新的初始状态。
+- `adaptive/window-*/` 保存起始变换、接触仿真、实际载荷及逐段比较。可调用 [local_screen.replay](physics/local_screen.py) 重读轨迹，或用 `gravity_control(window_directory, new_directory)` 按相同步长和采样时刻单独观察重力作用。
+- `sampled` 表示已经记录了所选局部动作。必须结合从动件实际位移读数判断传动效果。`partial` 和 `unknown` 需查看逐段原因。若已请求的局部测量完成，命令返回 0，未完成时返回 2。局部试验不计入完整周期，也不证明限位有效或实物可靠。
+
+受限会话可通过 `ARTIAGENT_FREE_DYNAMICS=adaptive` 选择局部诊断。普通复验保留原来的全程协议。使用 `--dynamics --bidirectional --cycles 1` 单独复核完整往返。若另有分步解锁、保角或弹性操作要求，还需各自的操作试验。
+
+### 单输入闭链机构
+
+剪叉升降台需要同时观察手轮、滑块、剪叉臂和顶板。按[闭链示例](../examples/closed_loop/README.md)冻结驱动件和联动路径。C1 负责推荐驱动件并标明从动坐标。C2 在三处分别取证。
+
+1. [联动扫掠](mechanism.py)让全组沿冻结路径同步变化，并检查与周围零件的干涉。远端输出要有实测配合间隙支持的零件连接路径。覆盖规定行程不能证明机构不会越程。
+2. [接触驱动](physics/free_trial.py)固定底座，其余实体保留六个自由度。逐渐加载重力后，只对驱动件施加力或力矩。从动件通过实体接触运动，组外独立关节保留自己的测试。输出保留每次试验的实际载荷、重试步长和中止原因。
+3. [轨迹复核](mechanism_trace.py)按手轮实际转角查理想姿态。先看施力前的变化 `settling_change`，再比较驱动后的实际增量 `end_minus_start` 和理想增量 `expected_end_minus_start`。`peak_tracking_error` 包含初始偏移，`peak_response_error` 仅比较施力后的增量。数值均为采样观测，只有明确的任务公差才触发偏差超限判断。
+
+完整验证会将有证据的观测帧登记为 `witness_id`。用 `locate_witness` 查看输入量、零件、实际姿态与理想姿态，再用 `replay` 解码原始记录。超时前的有效采样标记为 `measurement_only`，不能据此判定机构卡死。修改后需重新运行 `verify`。新版本的运动表现必须由新的接触试验确认。
+
 ### 五类物理约束
 
 #### 调节与保持姿态
@@ -33,9 +62,26 @@
 | `motion_range_fidelity` | 能否走完指定行程，两端是否按要求限位 |
 | `constraint_integrity` | 非目标位移、跨关节耦合、重力改变时的防脱，以及松手后的姿态变化 |
 | `assemblability` | 分件装配或一体打印有无可行路线和对应证据 |
-| `manufacturability` | 切片、支撑、成形误差引起的间隙变化 |
+| `manufacturability` | 切片走线保真度、支撑、成形误差引起的间隙变化 |
 
 从仓库根目录运行，`B` 指向同时含有各件 STL、plan.json、source.json 和原始 report.json 的构建目录。
+
+### 复查局部切削与切片走线
+
+新的 `compile` 和 `verify` 会生成 `local_cut_quality` 和 `slicing_fidelity`。在完整构建目录中保留 `report.json`、`source.json`、各零件 STL、布尔记录、`plan.json`、`print/layout.json` 和切片后的 3MF。已有存档可以离线复测，无需调用模型或重新切片。
+
+```sh
+python main.py slice-fidelity "$B" > local-audit.json
+```
+
+若构建已移动，可加 `--inputs` 指向冻结的原始 STL 文件夹。输出到构建目录之外，以免改变会话审计摘要。退出码 0 代表本次有足够数据且未检出持续差异，1 代表检出局部切削残片与走线不符，2 代表需复核或证据不全。实际判断须区分 C1 的建议和 C2 的走线证据。
+
+- [注册](manufacturing/registration.py) 统一处理共印件、打印旋转与排板旋转。用嵌入 3MF 的模型顶点进行双向比对。若模型、摆放、切片设置或 G-code 摘要不符，将结果留为未知。
+- [走线](manufacturing/toolpaths.py) 解析正向挤出的直线、圆弧和标注线宽，排除移动、擦拭、冲刷和支撑。逐层把线段视作带圆端的挤出轨迹。它不预测材料实际扩散。
+- [切片比对](manufacturing/fidelity.py) 逐层采样 CAD 中截面的外轮廓、孔边和共印件间的相向间隙。仅比较模型轮廓，稀疏填充区不会被当作实心区域。以外墙线宽 w 为尺度，在轮廓上至多每 0.5w 采样一次，对保守筛选出的候选点复查到线段的距离。记录距轨迹覆盖区超过 0.4w 且相邻采样累计弧长至少 1.5w 的区域。在同层相向的共印面间，对长度不超过 3w 的局部线段取五点筛查走线填隙。层间桥接、其他方向的接触和真实粘连另需验证。
+- `single_layer` 保留孤立层观测。`review` 表示相邻层持续出现的轮廓或间隙差异，需要结合功能判断。`missing_cut_stock` 要求轮廓缺失与 C1 的片状残边内部探针在至少两层相互印证。这里的 `fail` 只表示建模与走线不一致。未发现持续偏差也不能证明可打印、强度足够、间隙已标定或首次能活动。
+
+### 其他独立复测
 
 ```sh
 R=$(mktemp -d "$PWD/outputs/recheck-XXXXXXXX")
@@ -332,3 +378,50 @@ python main.py c2-evaluate "$BUILD" --dynamics --bidirectional --cycles 3 --fine
 - 每步用双向网格采样与三角形 BVH 构造接触，交给 MuJoCo 求解。模型文件 `bodies.xml` 仅含惯量、自由体和禁用碰撞的几何标识。须结合 `mesh_samples.npz`、`inputs.json` 和 `physics/free_trial.py` 才能重现接触，单独加载 XML 不会产生网格接触。
 - 标准步长 0.4 ms，加密步长 0.2 ms，最小初始间隙低于 0.05 mm 时再减半。每件用全部顶点，另采 2500 或 6500 个表面点。接触时间常数取 2.5 个时间步。穿入超过初始最小间隙的一半或 0.2 mm、单步表面移动过快、接触链证据缺失或求解器异常时保留为未决。以上是数值保护条件。横向偏移和倾角始终给出实测数值，不设统一的功能偏差门槛。
 - `traversed` 仅表示受力运动的相对转角或平移覆盖了请求区间。接触链按整段试验累计，不能证明时刻保持连接。运动唯一性、硬限位、长期防脱和承载需另证。`--drive-past-s` 允许在有限端点继续同方向驱动 0 到 1 秒，观测值不是物理上界。每步统计极值，回放约每 8 ms 一帧。
+
+### Replaying fixed geometry with C2
+
+Use `verification.revalidate.replay(seed, verify_result, destination)` for an
+archived full build. It checks the old build tree and frozen revision and compares
+each STL digest after replay. Use a fresh destination. A replay measures digital
+eligibility via `generation.assessment.function_targets`. The previous client's
+signed functional decision cannot be reassigned to a new report.
+
+* Multi-axis geometry uses conservative interval bounds on moving triangle
+  pairs and adaptively subdivides unresolved regions. A positive certified gap
+  is a lower bound over the tested coordinate box. A sampled minimum alone
+  cannot certify that box. Budget exhaustion stays unknown.
+* The free-body MuJoCo worker applies bounded forces or torques on the active
+  input coordinates. It probes each axis and coupled corners with opposite
+  schedules. Only the root is fixed. Saved poses are decoded independently by
+  `physics.multi_trace`. Successful waypoint crossings do not bound all unintended
+  motion. No common millimetre cutoff is applied.
+* For `positive_lock`, use a full dynamics run to test discrete engagement.
+  The face-tooth probe measures approach, release, indexing and re-seating under
+  hand load, then applies both torque signs. The unstaged trial remains a
+  separate control. Released pawls give no proof of elastic engagement.
+* Fixed-only inputs have no prescribed travel. For unfused keyed carriers,
+  the verifier checks attachment paths, fastening, extraction with and without
+  the retainer, signed pure rotations and passive releases in six gravity
+  directions. This is finite evidence under self-weight. Play, loaded stiffness,
+  long-term loosening, magnetic force and snap recovery require separate evidence.
+* Plate-local Bambu sidecars retain error codes, warning messages, named print
+  units and build-height intervals. A successful slice and deposition fidelity
+  are separate gates. `function_targets.diagnostics` distinguishes conflicts in
+  the tested model, unsupported behavior, numerical limits, exhausted budgets
+  and missing observations. No evidence category automatically grants a pass.
+
+### 弹性卡合验证
+冻结合同中 `snap_task` 为 ball、pull 或 squeeze，`snap_profile` 为宿主给定的工艺及材料记录。结构如 [示例](../synthesis/snap_profile.example.json)。旧任务保持原流程。分件打印，两件保持局部 +Z 朝上，使用 A1 的 PLA Basic 派生预设。CLI 将关节填充扩大到整件，核对切片文件和温度指令，不改 Bambu Studio 的全局配置。
+
+- [snap_contact.py](physics/snap_contact.py) 保留刚体装配作为对照。对分离出的柔性臂以外的实体检查整个直线扫掠路径。独立提取每瓣的实际径向干涉和剩余让位空间。对两臂释放机构额外检查左右边缘的平行切面。记录压入、就位、释放和退出序列。按压模式先从两侧内压，锁肩越过后由喉口引导滑动。冻结约束由主机提供，未声明的自由形状、斜轴和未识别臂保持未决。
+- [snap_beam.py](physics/snap_beam.py) 在各准静态位置最小化平面弯曲能，以单边位移约束近似接触，保留大转角运动学。等效臂宽取中面面积除以代表厚度，刚度取 EI。轴向力由离散能量梯度和一阶摩擦功估计，按压力为各臂合计。陡肩力峰与采样间隔有关，查看 force_sensitivity。摩擦区间的读数只反映参数敏感性。模型使用单一弹性模量，不求解泊松收缩、层间剥离、完整三维壳体、永久变形、磨损或疲劳。
+- report.json 的 snap_contact 对应每次构建绑定的网格和轨迹摘要。snap-trace.json 含逐帧梁节点、力和应变。遇到未开槽底环阻塞时，后续压入数据仅表示假设越过该处后的局部响应。不得把可逆卸载解释为测得的回弹率。初次接触区间是沿指定路径的采样结果。没有标定或指定使用载荷时，实物承载和防脱能力仍未知。
+- 已有完整构建可以用 `python main.py c2-evaluate BUILD --output OUTPUT --joint-protocols` 重算。形状复查、固定件保持、运动、制造路线和实物标定分别记录。
+
+## Elastic joint trials
+
+- For the two-arm axial release coupon, use `python -m verification.manufacturing.snap_calibration template reference.json new-lot` and then `python -m verification.manufacturing.snap_calibration analyze new-lot`. Match coupon geometry, print direction and process to the reference. Use the total change in jaw spacing and one inline force reading. Fit the first three loading points, hold out the maximum and record the unloading branch. Only the tested arm pair is covered.
+- For a single `positive_lock` joint of type `indexing_gear` or `ratchet`, the optional host constraint `pawl_probe` binds `joint`, `profile` (same structure as `synthesis/snap_profile.example.json`) and `spec`. Supply `outward` and `toward_root` as unit vectors orthogonal to each other and the axis. Specify `section_z_mm` along the axis, `root_mm` along the arm from the contact station, and `nose_half_mm` for the section search, relative to the joint origin. Use `mode=keeper` for a prescribed deflection, `finger` for its free-stroke equivalent force or `preloaded` for geometric engagement without external pressure. The first two take `press_at_mm` and `stroke_mm`. The optional `steps` selects 32 to 512 intervals per pitch.
+- Read `operation.joints[].elastic_pawl` on compile, verify or offline operation analysis. The trace records the sampled reversible elastic response. Treat abrupt reverse slopes as unresolved. This calculation cannot certify holding torque, fatigue, printed fit or first release. Existing independent holding checks remain in force.
+- `verification.manufacturing.pawl_coupons.build` takes an unused output path, a list of `(family, rotor_stl_path, section_z_mm, valley_angle_deg)` and the host material profile. It transfers a single measured tooth pitch to a flat open-axle test fixture for the two 16-tooth studies. Its longer leaf and near-vertical tooth contact have different boundary conditions from the archived assemblies. Measure lock and release independently.

@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 TYPED_TOOLS = (
     "joint_analysis",
     "joint_template",
+    "snap_analysis",
     "local_geometry",
     "available_space",
     "existing_constraints",
@@ -16,6 +17,8 @@ TYPED_TOOLS = (
     "fit",
     "bearing",
     "assembly_probe",
+    "visual_pair",
+    "assess_preference",
 )
 MCP_TOOLS = ("manual", "generation", *TYPED_TOOLS)
 
@@ -53,10 +56,32 @@ def register(app, run):
         return run("query", dict(op=op, domain=domain, **args))
 
     @app.tool()
+    def visual_pair(before: Name, after: Name, joint: Name):
+        """Guided C2 only. Compare two distinct compiled history snapshots in matched views of one joint. A/B order is randomized."""
+        return run("visual_pair", dict(before=before, after=after, joint=joint))
+
+    @app.tool()
+    def assess_preference(
+        pair_id: Name, choice: Literal["A", "B", "tie"],
+        view: Literal["assembly", "joint", "side", "endpoint"],
+        location: Name, reason: Name, suggestion: Name,
+    ):
+        """Judge the shown pair. Give a visible location, reason and a minimal change or keep suggestion. Advisory only."""
+        return run("assess_preference", dict(
+            pair_id=pair_id, choice=choice, view=view, location=location,
+            reason=reason, suggestion=suggestion,
+        ))
+
+    @app.tool()
     def joint_template(family: Name | None = None, options: dict | None = None):
         """List C1 templates, or inspect a family's roles, dimensions in mm and C2 evidence needs."""
         data = {k:v for k,v in dict(family=family, options=options).items() if v is not None}
         return run("joint_template", data)
+
+    @app.tool()
+    def snap_analysis(joint: Name):
+        """Inspect the latest compiled snap geometry, retained obstruction, strain, release and force evidence."""
+        return run("snap_analysis", {"joint": joint})
 
     @app.tool()
     def joint_analysis(joint: Name):

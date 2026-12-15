@@ -9,7 +9,8 @@ def measurements(report):
         if row["stage"] != "motion_range":
             continue
         motion = {k: row[k] for k in ("containment", "conditional_on_seating",
-                  "axial_limit_status", "coupled_containment") if k in row}
+                  "axial_limit_status", "coupled_containment", "mechanism", "driver",
+                  "role", "scope") if k in row}
         if row.get("mode") == "multi_dof":
             results.append(
                 dict(
@@ -62,6 +63,9 @@ def measurements(report):
 def function_targets(report, source, contract):
     """Minimum evidence for the two digital goals. The client judges suitability."""
     from verification.manufacturing.route import report_view
+    from verification.evidence import classify, staged_drive
+    from synthesis.mechanisms import resolve_mechanisms
+    from verification.mechanism import members, tracking
 
     report = report_view(report)
     route = report.get("fabrication_route", {})
@@ -101,16 +105,48 @@ def function_targets(report, source, contract):
     sim = report.get("physical_simulation", {})
     operations = {r["joint"]: r for r in report.get("operation", {}).get("joints", [])}
     physics = set()
+    passive, gaps, conflicts = set(), set(), set()
+    for group in resolve_mechanisms(source, contract):
+        key, driver = group["name"], group["driver"]
+        passive.update(group["followers"])
+        # A passing historical per-coordinate sweep does not cover a linked task.
+        by_group = [c for c in checks if c.get("mechanism") == key and not c.get("diagnostic_only")]
+        sweep = [c for c in by_group if c["stage"] == "coupled" and c.get("driver") == driver
+                 and c.get("coupled_test") == group["coupled_test"]]
+        if not sweep or any(c["status"] != "pass" for c in sweep):
+            geometry.add(key + "/coupled")
+            (conflicts if any(c["status"] == "fail" for c in sweep) else gaps).add(key + "/coupled")
+        for name in members(group):
+            if not any(c["stage"] == "motion_range" and c.get("joint") == name
+                       and c.get("driver") == driver and c.get("coverage") == "pass" for c in by_group):
+                geometry.add(name + "/travel")
+        for name in group["virtual_outputs"]:
+            if not any(c["stage"] == "output_linkage" and c.get("joint") == name
+                       and c["status"] == "pass" for c in by_group):
+                geometry.add(name + "/output_linkage")
+                gaps.add(name + "/output_linkage")
+        trace, = tracking([group], sim)
+        if trace["status"] != "pass":
+            physics.add(key + "/tracking")
+            (conflicts if trace.get("status") == "fail" else gaps).add(key + "/tracking")
     for joint in source["joints"]:
         if joint["type"] == "fixed":
             continue
         name = joint["name"]
         if coverage.get(name) != "pass":
             geometry.add(name + "/travel")
-        if sim.get("status") != "simulated" or sim.get("summary", {}).get(name) != "traversed":
+        op = operations.get(name, {})
+        # Keep the unconstrained release control in the report. Substitute a
+        # measured staged drive only for a host-required discrete holding task.
+        needs_hold = contract.get("joint_use", {}).get(name, {}).get("intent") == "hold_angle"
+        staged = needs_hold and staged_drive(op, sim.get("cycles"))
+        if name not in passive and not staged and (
+            sim.get("status") != "simulated" or sim.get("summary", {}).get(name) != "traversed"
+        ):
             physics.add(name + "/drive")
-        if contract.get("joint_use", {}).get(name, {}).get("intent") == "hold_angle":
-            op = operations.get(name, {})
+        if needs_hold:
+            if staged and op.get("holding_status") == "supported" and op.get("status") == "supported":
+                continue
             if (
                 op.get("status") == "supported"
                 and op.get("holding_measurement", {}).get("status") == "supported"
@@ -159,7 +195,7 @@ def function_targets(report, source, contract):
     ):
         pending.add("loaded_hold")
     missing = evidence.get("missing_configuration", [])
-    data_gaps = {s for s in geometry if gates.get(s) == "unknown"}
+    data_gaps = gaps | {s for s in geometry if gates.get(s) == "unknown"}
     if sim.get("status") != "simulated":
         data_gaps.update(p for p in physics if p.endswith("/drive"))
     if missing:
@@ -174,8 +210,10 @@ def function_targets(report, source, contract):
             if r.get("status") == "fail" and r["stage"] in (geometry | physics)
         }
         | {g for g, s in gates.items() if s == "fail"}
+        | conflicts
     )
     return dict(
+        diagnostics=classify(report, geometry, physics),
         geometry_blockers=sorted(geometry),
         physics_blockers=sorted(physics),
         missing_digital_evidence=sorted(data_gaps),

@@ -78,3 +78,23 @@ def check_fixed(work, source, plan, meshes):
                 row.update(status="fail", reason=str(exc))
         rows.append(row)
     return rows
+
+
+def verify_attachments(report, meshes, plan, source):
+    """Resolve separate fixed joints from installation, geometric and passive evidence.
+
+    A positive result is a finite, unloaded retention screen, never a stiffness or
+    load rating. Do not weld parts or count the task's "fixed" label as evidence.
+    """
+    from .attachment import inspect_attachment
+
+    fixed = {j["name"]: j for j in source["joints"] if j["type"] == "fixed"}
+    for row in report["checks"]:
+        if row["stage"] != "fixed_joint" or row.get("part") is not None:
+            continue
+        joint = fixed[row["joint"]]
+        try:
+            result = inspect_attachment(report, meshes, plan, source, joint)
+        except (KeyError, ValueError, TypeError, IndexError, ArithmeticError, RuntimeError) as exc:
+            result = dict(status="unknown", reason=f"Attachment probe unavailable: {exc}")
+        row.update(result)

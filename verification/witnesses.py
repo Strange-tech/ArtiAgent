@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 
-from verification.incremental import key
+from verification.incremental import digest, key
 from verification.finite_motion.search import group, replay_path
 
 
@@ -19,7 +19,11 @@ def record(root, build, source, finding):
     (directory/(token+".json")).write_text(json.dumps(data, allow_nan=False))
     result = dict(witness_id=token, joint=joint["name"], kind=data["kind"],
                   parent=joint["parent"], child=joint["child"])
-    if data.get("measurement_only"):
+    if data["kind"] == "mechanism_tracking":
+        result.update({k: data[k] for k in (
+            "mechanism", "driver", "direction", "frame", "signal", "measurement_only", "error"
+        )})
+    elif data.get("measurement_only"):
         result.update(measurement_only=True, lower_mm=data["error"]["lower_mm"])
     return result
 
@@ -34,6 +38,7 @@ def collect(root, report, source):
                 findings.append(dict(joint=joint, side=side, kind="detour", path=hit["path"]))
     if report.get("independent_c2"):
         findings.extend(independent_findings(report))
+    findings.extend(tracking_findings(root, report, source))
     for row in report["checks"]:
         check = row.get("search", {}) if row["stage"] == "physical" else row
         if row["stage"] not in ("search","physical") or check.get("status") != "fail":
@@ -43,6 +48,47 @@ def collect(root, report, source):
             findings.append(dict(joint=check["joint"], kind="off_axis", path=witness["path"],
                                  contract=check["contract"], error=witness.get("error")))
     return [record(root, report, source, finding) for finding in findings]
+
+
+def _tracking_archive(root, directory, expected=None):
+    """Bind each pose to the original input path, body mapping and raw trials."""
+    from synthesis.mechanisms import resolve_mechanisms
+
+    directory = directory.resolve()
+    directory.relative_to(root.resolve())
+    files = ("source.json", "constraints.json", "dynamics/inputs.json", "dynamics/trials.json")
+    payload, hashes = [], {}
+    for name in files:
+        path = (directory / name).resolve()
+        path.relative_to(directory)
+        raw = path.read_bytes()
+        hashes[name] = digest(raw)
+        if expected is not None and hashes[name] != expected.get(name):
+            raise ValueError("Tracking evidence provenance mismatch for " + name)
+        payload.append(json.loads(raw))
+    source, host, spec, result = payload
+    groups = {g["name"]: g for g in resolve_mechanisms(source, host)}
+    return hashes, source, groups, spec, result["trials"]
+
+
+def tracking_findings(root, report, source):
+    """Register only samples reproduced from the archived free-body poses."""
+    tracking = (report.get("physical_simulation") or {}).get("mechanism_tracking", {})
+    if not any(row.get("witnesses") for row in tracking.values()):
+        return
+    from .mechanism_trace import compare_trajectories
+
+    hashes, original, groups, spec, trials = _tracking_archive(root, Path(report["directory"]))
+    if original != source:
+        raise ValueError("Tracking source differs from session source")
+    for name, row in tracking.items():
+        if not row.get("witnesses"):
+            continue
+        reproduced = compare_trajectories(original, groups[name], spec, trials)["witnesses"]
+        for sample in row["witnesses"]:
+            if sample not in reproduced:
+                raise ValueError("Tracking witness differs from archived measurement")
+            yield dict(sample, archive_sha256=hashes)
 
 
 def independent_findings(report):
@@ -87,6 +133,20 @@ def locate(root, witness_id):
 
 
 def replay(w, data):
+    if data["kind"] == "mechanism_tracking":
+        from .mechanism_trace import replay_witness
+
+        # A measured frame belongs to its original trial even after a revision.
+        root = w.parent
+        try:
+            data = locate(root, key(data))
+            _, source, groups, spec, trials = _tracking_archive(
+                root, root / data["build"], data["archive_sha256"]
+            )
+            result = replay_witness(source, groups[data["mechanism"]], spec, trials, data)
+            return dict(result, revision=data["revision"])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            return dict(status="unknown", reason=str(exc))
     from verification.analysis import current
     meshes, plan, source = current(w)
     if data["kind"] in ("independent_play", "independent_range"):

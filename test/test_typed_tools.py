@@ -71,6 +71,13 @@ class TypedTransport(unittest.IsolatedAsyncioTestCase):
                 await client.initialize()
                 schemas = {t.name: t.inputSchema for t in (await client.list_tools()).tools}
                 self.assertEqual(set(schemas), set(MCP_TOOLS))
+                self.assertEqual(set(schemas["visual_pair"]["required"]), {"before", "after", "joint"})
+                vote = schemas["assess_preference"]
+                self.assertEqual(vote["properties"]["choice"]["enum"], ["A", "B", "tie"])
+                self.assertEqual(set(vote["required"]), {
+                    "pair_id", "choice", "view", "location", "reason", "suggestion",
+                })
+                self.assertFalse(vote["additionalProperties"])
                 probe = schemas["assembly_probe"]
                 self.assertFalse(probe["additionalProperties"])
                 self.assertEqual(set(probe["required"]), {"part", "obstacle"})

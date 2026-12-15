@@ -10,6 +10,11 @@ from itertools import combinations
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from .mechanism_contract import (
+    resolve_mechanisms as resolve_mechanisms,
+    suggest_mechanisms as suggest_mechanisms,
+)
+
 
 def transform(path):
     r = Rotation.from_rotvec(np.deg2rad(path["rotation_deg"])).as_matrix()

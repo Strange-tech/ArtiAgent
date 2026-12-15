@@ -171,6 +171,18 @@ def gravity_row(run, name, direction):
             releases[part] = entry
         if known and escaped:
             detached.append(part)
+    if not spec["targets"]:
+        # Report displacement of each centre of mass, not the change of
+        # the arbitrary world-frame origin. These samples give lower bounds.
+        drift = {}
+        for part in sorted(set(bounds) - {spec["fixture"]}):
+            poses = np.array([frame["poses"][part] for frame in trace])
+            rot = Rotation.from_quat(poses[:, [4, 5, 6, 3]])
+            com = run.centers[part]
+            shift = poses[:, :3] + rot.apply(com) - com
+            drift[part] = dict(max_com_mm=float(np.max(np.linalg.norm(shift, axis=1))),
+                               max_angle_deg=float(np.max(np.degrees(rot.magnitude()))))
+        row["fixed_drift"] = drift
     return dict(**row, orientation=name, detached=detached, hardware=hardware,
                 link_projections=releases, duration_s=spec["gravity_duration_s"])
 
@@ -195,6 +207,8 @@ def main(path):
                   "Positive separation is a projected clearance beyond all main links, "
                   "not a general proof of retention when absent. Holding probes apply "
                   "constant effort at release, not payload inertia. No preload or lifetime model.")
+    if "snap_material" in spec:
+        report["snap_material"] = spec["snap_material"]
     (path / "trials.json").write_text(json.dumps(report, allow_nan=False))
 
 

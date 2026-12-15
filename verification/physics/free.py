@@ -11,6 +11,7 @@ import numpy as np
 import trimesh
 
 from modeling.export import save
+from synthesis.dof import MULTI, validate_chart
 from modeling.sandbox import IDENT
 
 from ..fixed import groups
@@ -19,9 +20,10 @@ from ..material import material_components
 from ..solids import SurfaceDistances, overlap, solid
 from ..solids import unit as direction
 from .cycles import monitor_specs
+from .material_profile import DEFAULT_DENSITY_KG_M3, DEFAULT_FRICTION
 
 
-def describe(meshes, plan, source, fine=False):
+def describe(meshes, plan, source, fine=False, *, fixed_release=False):
     if not meshes or set(meshes) != set(plan["parts"]):
         raise ValueError("All assembly solids are required")
     # Association with a source link does not weld a connector to that link.
@@ -59,17 +61,30 @@ def describe(meshes, plan, source, fine=False):
     if len(roots) != 1:
         raise ValueError("Expected a single fixed base")
     root = by_link[roots.pop()]
+    # A fixed-only release uses a single fixture and *no* dynamic joint.
+    # All remaining solids (including connector hardware) have six DOFs.
+    passive = bool(fixed_release and source["joints"] and
+                   all(j["type"] == "fixed" for j in source["joints"]))
     targets = []
     for joint in source["joints"]:
         kind = joint["type"]
         parent, child = (by_link[joint[k]] for k in ("parent", "child"))
-        if kind == "fixed" and parent == child:
+        if kind == "fixed" and (parent == child or passive):
             continue
         if (
             np.asarray(joint["origin_mm"]).shape != (3,)
             or not np.isfinite(joint["origin_mm"]).all()
         ):
             raise ValueError("Expected a finite pivot")
+        if kind in MULTI and parent != child:
+            axes, limits = validate_chart(joint)
+            targets.append(dict(
+                name=joint["name"], parent=parent, child=child, type=kind,
+                origin_mm=joint["origin_mm"], axis=axes[-1].tolist(),
+                axes=axes.tolist(), coordinate_units=joint["coordinate_units"],
+                limits=limits.tolist(), stages=plan.get("joint_stages", {}).get(joint["name"], {}),
+            ))
+            continue
         if kind not in ("revolute", "continuous", "prismatic") or parent == child:
             raise ValueError(f"Unsupported physical mapping: {joint['name']}")
         low, high = joint["limits"]
@@ -91,13 +106,14 @@ def describe(meshes, plan, source, fine=False):
     reached = {root}
     for _ in targets:
         reached.update(j["child"] for j in targets if j["parent"] in reached)
-    if reached != set(by_link.values()) or len(targets) + 1 != len(reached):
+    if not passive and (reached != set(by_link.values()) or len(targets) + 1 != len(reached)):
         raise ValueError("Expected a rooted tree of source links")
-    if not targets:
+    if not targets and not passive:
         raise ValueError("No movable joints")
     bodies, samples, solids = {}, {}, {}
     # Effective bulk density is uncertain. Use a documented solid PLA reference.
-    density = 1260.0
+    material = plan.get("_snap_material", {})
+    density = material.get("density_kg_m3", DEFAULT_DENSITY_KG_M3)
     for index, (name, mesh) in enumerate(meshes.items()):
         if not mesh.is_volume:
             raise ValueError(f"{name} is not a closed oriented solid")
@@ -140,17 +156,19 @@ def describe(meshes, plan, source, fine=False):
         bodies=bodies,
         targets=targets,
         density_kg_m3=density,
-        friction=0.25,
+        friction=material.get("friction", DEFAULT_FRICTION),
         gravity_m_s2=[0, 0, -9.81],
         dt_s=dt,
         min_initial_gap_mm=min(gaps),
         fine=fine,
     )
+    if material:
+        spec["snap_material"] = material
     return spec, samples
 
 
 def screen(meshes, plan, source, out, *, fine=False, drive_past_s=0.0,
-           cycles=1, bidirectional=False):
+           cycles=1, bidirectional=False, mechanisms=()):
     if type(cycles) is not int or cycles < 1 or type(bidirectional) is not bool:
         raise ValueError("Expected a positive integer cycle count and a boolean direction flag")
     if not 0 <= drive_past_s <= 1:
@@ -158,7 +176,30 @@ def screen(meshes, plan, source, out, *, fine=False, drive_past_s=0.0,
     spec, samples = describe(meshes, plan, source, fine)
     spec["drive_past_s"] = drive_past_s
     spec.update(cycles=cycles, bidirectional=bidirectional)
+    timeout_s = max(1, int(os.getenv("ARTIAGENT_DRIVE_TIMEOUT_S", "900")))
+    if mechanisms:
+        from ..mechanism import drive_settings
+        spec.update(drive_settings(mechanisms, source, bidirectional=bidirectional, timeout_s=timeout_s))
     out = Path(out)
+    result = run_worker(out, spec, samples, timeout_s)
+    if mechanisms:
+        from ..mechanism_trace import compare_trajectories
+        result["drive_targets"] = spec["drive_targets"]
+        result["mechanism_tracking"] = {
+            g["name"]: compare_trajectories(source, g, spec, result["trials"]) for g in mechanisms
+        }
+        save(out / "tracking.json", result["mechanism_tracking"])
+    if any("axes" in j for j in spec["targets"]):
+        from .multi_trace import audit_crossings
+
+        audit = audit_crossings(spec, result)
+        save(out / "crossings.json", audit)
+        result["crossings"] = audit
+    return result
+
+
+def run_worker(out, spec, samples, timeout_s):
+    """Run the same isolated contact solver for full traversals and local probes."""
     out.mkdir(parents=True, exist_ok=False)
     save(out / "inputs.json", spec)
     np.savez(out / "mesh_samples.npz", **samples)
@@ -171,7 +212,7 @@ def screen(meshes, plan, source, out, *, fine=False, drive_past_s=0.0,
             [python, "-I", str(Path(__file__).with_name("free_trial.py")), str(out)],
             capture_output=True,
             text=True,
-            timeout=max(1, int(os.getenv("ARTIAGENT_DRIVE_TIMEOUT_S", "900"))),
+            timeout=timeout_s,
         )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("Free-body simulation timed out") from exc

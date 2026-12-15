@@ -120,6 +120,15 @@ def launch(root, anchor, prompt, image=None, *, acceptance=None):
     before = audit(root)
     if acceptance is None:
         acceptance = "joint-function" if m["mode"] == "fabrication" else "fabrication"
+    if m["mode"] == "fabrication":
+        from .control import enabled
+        if not enabled(root):
+            prompt += (
+                "\nWhen compile returns a visual_pair, inspect the matched images and call assess_preference "
+                "before changing the design. Use visual_pair for other compiled finalists as needed. "
+                "Give a location, reason and suggestion even for a tie. Keep physical checks primary. "
+                "Use select only to change snapshots, then independently verify the chosen design."
+            )
     if acceptance == "joint-function":
         if m["mode"] != "fabrication":
             raise ValueError("Joint-function acceptance requires a fabrication session")

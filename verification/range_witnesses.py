@@ -116,7 +116,7 @@ def detours(report, assembly, budget=24):
     bodies = None
     for j in source["joints"]:
         r = travel(report).get(j["name"], {})
-        if r.get("mode") != "bounded" or r.get("coverage") != "pass":
+        if r.get("mechanism") or r.get("mode") != "bounded" or r.get("coverage") != "pass":
             continue
         if all((r.get(s) or {}).get("status") == "fail" for s in ("lower", "upper")):
             continue

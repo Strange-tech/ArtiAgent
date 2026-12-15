@@ -137,6 +137,32 @@ def _passive(trace, joint, ends, settled):
     delta = parent.inv().apply(y + child.apply(origin) - x - parent.apply(origin))
     relative = parent.inv() * child
     axial = delta @ axis
+    if "axes" in joint:
+        if not __package__:
+            from multi_drive import Projection
+        else:
+            from .multi_drive import Projection
+        chart = Projection(joint)
+        values, residual = [], []
+        try:
+            for R, dp in zip(relative.as_matrix(), delta):
+                distance, tilt = chart.observe(R, dp)
+                values.append((chart.q * chart.scale).tolist())
+                residual.append((distance, math.degrees(tilt)))
+        except ValueError as exc:
+            return dict(status="unknown", reason=str(exc))
+        q = np.array(values)
+        for end in ends:
+            i = end["frame"]
+            end["passive_joints"][joint["name"]] = dict(
+                at=values[i], drift_mm=residual[i][0], tilt_deg=residual[i][1])
+        return dict(status="sampled", parent=joint["parent"], child=joint["child"],
+                    unit="mixed", units=["deg" if x else "mm" for x in chart.rot],
+                    target=(np.array(joint["limits"])*chart.scale[:,None]).tolist(),
+                    observed=np.column_stack([q.min(axis=0),q.max(axis=0)]).tolist(),
+                    settled_at=values[settled], end_at=values[-1],
+                    peak_drift_mm=max(x for x,y in residual),
+                    peak_tilt_deg=max(y for x,y in residual))
     linear = joint["type"] == "prismatic"
     bounded = joint["type"] != "continuous"
     unit = "mm" if linear else "deg"

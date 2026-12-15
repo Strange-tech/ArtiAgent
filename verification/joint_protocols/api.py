@@ -148,7 +148,17 @@ def evaluate(meshes, plan, source, contract):
         p = _dimensions(family, entry.get("parameters", {}))
         record = _verified_record(contract, name, digest)
         stale = name in contract.get("joint_evidence", {}) and not record
-        result = _screen(family, p, subset, joints[name], record, stale)
+        local = joints[name]
+        if family == "conical_snap":
+            step = next((s for s in plan.get("assembly",[]) if s.get("part")==parts["plug"]),{})
+            if "insert" in step:
+                local = dict(local, axis=step["insert"])
+        result = _screen(family, p, subset, local, record, stale)
+        if family in ("snap_ball","conical_snap") and "snap_profile" in contract:
+            # A possibly reshaped final part must never inherit nominal splay values.
+            old = result["checks"]
+            result["checks"] = [c for c in old if c.get("basis")!="nominal"]
+            result["catalog_note"] = "Read snap_contact for registered dimensions and load estimates."
         reports[name] = dict(result, parts=parts)
         blockers.extend(f"{name}/{k}" for k in result["digital_blockers"])
         pending.extend(f"{name}/{k}" for k in result["specimen_pending"])

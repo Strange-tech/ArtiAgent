@@ -16,9 +16,10 @@ def emit(obj):
 
 
 def summarize(report, verified):
-    from verification.validation import blockers
-
+    from verification.external import drive_readout
+    from verification.manufacturing.fidelity import brief
     from verification.manufacturing.route import report_view
+    from verification.validation import blockers
 
     view = report_view(report)
     if view is not report:
@@ -37,21 +38,26 @@ def summarize(report, verified):
         verdict = "validated"
     else:
         verdict = "needs_full_verification"
+    simulation = report.get("physical_simulation", {"status": "unknown"})
     return dict(
         report=str(Path(report["directory"]) / "report.json"),
         status=report["status"],
         print_ready=False,
         **({"categories": report["categories"]} if "categories" in report else {}),
-        physical_simulation=report.get("physical_simulation", {"status": "unknown"}),
+        physical_simulation=(drive_readout(simulation) if report.get("mechanisms")
+                             or simulation.get("protocol") == "adaptive" else simulation),
+        **({"mechanisms": report["mechanisms"]} if report.get("mechanisms") else {}),
         automatic_checks=verdict,
         independent_c2=report.get("independent_c2"),
         joint_protocols=report.get("joint_protocols"),
+        snap_contact=report.get("snap_contact"),
         fabrication_route=report.get("fabrication_route", {"status":"unknown", "reason":"Incomplete build"}),
         scope="Declared automatic checks only. Review unknowns and physical tests separately.",
         cache=report.get("cache"),
         missing=report.get("missing_parts", []),
         checks={f"{s}/{v}": n for (s, v), n in counts.items()},
         c1_booleans=report.get("c1_booleans", {}),
+        **brief(report),
         blockers=[
             {
                 k: c[k]
@@ -60,8 +66,12 @@ def summarize(report, verified):
                     "part",
                     "parts",
                     "joint",
+                    "mechanism",
+                    "driver",
+                    "role",
                     "reason",
                     "error",
+                    "diagnostics",
                     "stock_diagnosis",
                     "topology",
                     "location_mm",
@@ -94,6 +104,12 @@ def calculate(op, data):
 
 
 def run(args):
+    if args.command == "slice-fidelity":
+        from verification.manufacturing.fidelity import scan_build
+        result = scan_build(args.build, inputs=args.inputs)
+        emit(result)
+        state = result["slicing_fidelity"]["status"]
+        return 1 if state == "fail" else 0 if state == "pass" and result["local_cut_quality"]["status"] != "unknown" else 2
     if args.command == "c2-dof":
         from verification.dof import inspect_build
         result = inspect_build(args.build, subdivisions=args.subdivisions)
@@ -114,14 +130,33 @@ def run(args):
         emit(result)
         return 0 if all(c["status"]=="pass" for c in result["checks"]) else 2
     if args.command == "c2-evaluate":
-        from verification.external import evaluate
+        from verification.external import drive_readout, evaluate
         result = evaluate(args.build, args.output, slicing=args.slice_a1,
                           dynamics=args.dynamics, fine=args.fine, drive_past_s=args.drive_past_s,
                           cycles=args.cycles, bidirectional=args.bidirectional,
                           robustness=args.robustness, inversion=args.inversion, operation=args.operation,
                           holding=args.holding, tolerance=args.tolerance, loaded_hold=args.loaded_hold,
-                          offsets_mm=args.offsets_mm, joint_protocols=args.joint_protocols)
-        emit(result)
+                          offsets_mm=args.offsets_mm, joint_protocols=args.joint_protocols,
+                          mechanism_file=args.mechanisms, adaptive=args.adaptive,
+                          adaptive_plan=args.adaptive_plan)
+        if result.get("mechanisms") or "adaptive" in result:
+            # Full per-part geometry and frame traces stay in the output archive.
+            view = dict(result, report=str(args.output.resolve() / "report.json"))
+            view["mechanism_checks"] = [
+                {k: v for k, v in row.items() if k in {"stage", "mechanism", "joint", "driver",
+                                                        "status", "reason", "segments", "part_path"}}
+                for row in result.get("mechanism_checks", [])
+                if row["stage"] in {"coupled", "output_linkage", "mechanism_tracking"}
+            ]
+            if "dynamics" in view:
+                view["dynamics"] = drive_readout(result["dynamics"])
+            if "adaptive" in view:
+                view["adaptive"] = drive_readout(result["adaptive"])
+            emit(view)
+            if result.get("mechanism_status") == "fail":
+                return 1
+        else:
+            emit(result)
         if args.joint_protocols:
             state = result["joint_protocols"]["status"]
             if state == "fail":
@@ -132,10 +167,28 @@ def run(args):
             return 1
         if result.get("slice", {}).get("status", "pass") != "pass":
             return 2
+        if "adaptive" in result and result["adaptive"]["status"] not in ("planned", "sampled"):
+            return 2
+        if result.get("mechanism_status", "pass") != "pass" and (
+            args.dynamics or "adaptive" not in result
+        ):
+            return 2
         if args.dynamics:
-            trials = result["dynamics"].get("trials", [])
-            if not trials or any(t["outcome"] != "traversed" for t in trials):
-                return 2
+            if result["dynamics"].get("status") == "not_applicable":
+                state = result.get("fixed_attachment", {}).get("status")
+                if state != "pass":
+                    return 1 if state == "fail" else 2
+            else:
+                from verification.evidence import staged_drive
+                alternate = {op["joint"] for op in result.get("operation", {}).get("joints", [])
+                             if staged_drive(op, args.cycles)}
+                trials = result["dynamics"].get("trials", [])
+                required = set(result["dynamics"].get("drive_targets", []))
+                if required - {t.get("joint") for t in trials} - alternate:
+                    return 2
+                if not trials or any(t["outcome"] != "traversed" and t.get("joint") not in alternate
+                                     for t in trials):
+                    return 2
         # Exit 0 denotes measurement completion only, not robustness or printability.
         if any(result[key].get("status") != "measured"
                for key in ("environment", "tolerance", "operation", "loaded_hold") if key in result):
@@ -371,6 +424,9 @@ def run(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+    a = sub.add_parser("slice-fidelity", help="Replay local cut and deposited-path checks without rebuilding")
+    a.add_argument("build", type=Path)
+    a.add_argument("--inputs", type=Path, help="Frozen original STL directory if the build was moved")
     a = sub.add_parser("c2-dof", help="Inspect motion coordinates of the actual part meshes")
     a.add_argument("build", type=Path)
     a.add_argument("--subdivisions", type=int, default=2)
@@ -389,7 +445,14 @@ def main(argv=None):
     a.add_argument("--output", type=Path, required=True)
     a.add_argument("--slice-a1", action="store_true")
     a.add_argument("--joint-protocols", action="store_true", help="Recheck role geometry and bound observations")
+    a.add_argument("--mechanisms", type=Path, metavar="JSON",
+                   help="Select closed-loop drivers for existing coupled tests. Add --dynamics for measured tracking.")
     a.add_argument("--dynamics", action="store_true")
+    local = a.add_mutually_exclusive_group()
+    local.add_argument("--adaptive", action="store_true",
+                       help="Probe selected poses with independent local reversals. No full-cycle credit.")
+    local.add_argument("--adaptive-plan", action="store_true",
+                       help="List selected motion events and starting poses without running local drives")
     a.add_argument("--inversion", action="store_true", help="Free-body retention under gravity reorientation")
     a.add_argument("--holding", action="store_true", help="Drift with and without a sustained load")
     a.add_argument("--operation", action="store_true", help="Operating states, gravity torque and conditional preload from saved plan")

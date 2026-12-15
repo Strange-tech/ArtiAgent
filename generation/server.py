@@ -70,10 +70,12 @@ def serve(root, anchor):
         response = call(root, anchor, action, arguments)
         result = response["result"]
         images = []
-        if action in ("query", "author") and result.get("image"):
+        if action in ("query", "author", "visual_pair") and result.get("image"):
             images = [result["image"]]
         elif action in ("compile", "verify"):
             images = [s for s in result.get("views", []) if s][:3]
+            if result.get("visual_pair"):
+                images.append(result["visual_pair"]["image"])
         content = [json.dumps(compact_traces(response), ensure_ascii=False)]
         for name in images:
             p = Path(name).resolve()

@@ -15,7 +15,7 @@ def screen_environment(meshes, plan, source, out, *, fine=False,
                        inversion=True, holding=True):
     if not inversion and not holding:
         raise ValueError("Select inversion or load holding")
-    spec, samples = describe(meshes, plan, source, fine)
+    spec, samples = describe(meshes, plan, source, fine, fixed_release=True)
     # At 0.24 s a dropped part can move at >2 m/s. Resolve this within
     # the existing 0.55 mm contact-band guard even in the standard pass.
     spec["dt_s"] *= 0.5

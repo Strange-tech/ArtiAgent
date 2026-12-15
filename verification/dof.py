@@ -10,6 +10,7 @@ from trimesh.transformations import rotation_matrix
 from synthesis.dof import MULTI, validate_chart
 
 from .contract import data
+from .sweep_envelopes import adaptive_clearance
 from .finite_motion.search import group
 from .solids import SurfaceDistances, load_volume, solid
 
@@ -242,6 +243,12 @@ def _pair(joint, moving, fixed, distances, radius, budget, first, last):
             return trace
 
     margin = _envelope(joint, moving, fixed, limits)
+    method = "radial_and_axial_triangle_envelopes"
+    if margin <= 0 and trace["smallest_sampled_surface_gap_mm"] > 1e-6:
+        margin, trace["surface_refinement"] = adaptive_clearance(
+            joint, moving, fixed, limits, budget
+        )
+        method = "adaptive_swept_triangle_intervals"
     if margin > trace["smallest_sampled_surface_gap_mm"] + 1e-6:
         return dict(trace, state="unknown", reason="envelope_and_mesh_distance_disagree")
     if margin > 0:
@@ -250,7 +257,7 @@ def _pair(joint, moving, fixed, distances, radius, budget, first, last):
             state="clear",
             certified_gap_lower_mm=margin,
             certified_cells=1,
-            bound_method="radial_and_axial_triangle_envelopes",
+            bound_method=method,
         )
     trace["bound_method"] = "subdivided_displacement_bound"
     queue = deque([(low, high)])
@@ -322,7 +329,7 @@ def check_joint(meshes, owners, source, solids, distances, joint, *, subdivision
             first, last = depth[b], depth[a]
             try:
                 sweep = distances.reuse(
-                    "coordinate_cell_v1",
+                    "coordinate_cell_v2",
                     solids[a],
                     solids[b],
                     [joint, radius, budget, first, last],
