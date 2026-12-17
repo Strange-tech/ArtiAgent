@@ -15,6 +15,7 @@ def staged_drive(op, cycles=None):
 
 def classify(report, geometry, physics):
     """Retain scope and individual causes. Measurements never become implicit limits."""
+    from .manufacturing.route import PRINT_SCREENS
     rows = []
     checks = [c for c in report.get("checks", []) if not c.get("diagnostic_only")]
     operations = {r["joint"]: r for r in report.get("operation", {}).get("joints", [])}
@@ -81,6 +82,12 @@ def classify(report, geometry, physics):
             record(target, "observed_conflict" if gate.get(target) == "fail" else "unverified", why)
         for c in matches:
             why = c.get("error") or c.get("reason") or c.get("state") or c.get("status")
+            if stage in PRINT_SCREENS:
+                record(target, "observed_conflict" if c["status"] == "fail" else "unverified",
+                       why, scope="print_plate", **{k: c[k] for k in
+                       ("plate", "part", "parts", "floating_parts", "member_min_z_mm", "diagnostics",
+                        "support_used", "support_enabled", "findings", "next_action") if k in c})
+                continue
             if c.get("status") == "fail":
                 record(target, "observed_conflict", why, part=c.get("part"), joint=c.get("joint"),
                        scope="slice" if stage == "slice" else "rigid_model",

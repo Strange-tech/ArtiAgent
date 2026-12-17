@@ -7,6 +7,7 @@ from modeling.export import save
 
 
 def blockers(report):
+    from .manufacturing.route import PRINT_SCREENS
     multi = len(report.get("renders", [])) > 1
     # A single static test solid with missing process settings is incomplete.
     # An unresolved route still blocks every mechanism and multipart assembly.
@@ -24,7 +25,7 @@ def blockers(report):
             and (
                 stage in ("geometry", "axial_escape", "thread_pull", "fixed_joint", "motion_range",
                           "output_linkage", "mechanism_tracking", "coupled", "adaptive_motion")
-                or (stage == "fabrication_route" and not static_solid)
+                or (stage in ("fabrication_route", *PRINT_SCREENS) and not static_solid)
                 or (stage == "motion" and c.get("reason") != "No movable source joint")
                 or (multi and stage in ("assembly", "interface"))
             )

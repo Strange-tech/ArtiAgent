@@ -51,7 +51,9 @@ def publish(folder, choice, rationale, actor):
             staged=Path(temp)/'selected'
             shutil.copytree(source,staged)
             shutil.copy2(folder/'before.json',staged/'before.json')
-            (staged/'decision.json').write_text(json.dumps(decision,ensure_ascii=False,indent=2))
+            (staged/'decision.json').write_text(
+                json.dumps(decision,ensure_ascii=False,indent=2), encoding="utf-8", newline="\n"
+            )
             staged.rename(target)
         # The selected directory is authoritative, including after an interrupted write.
         if (target/'result.json').is_file():
@@ -76,7 +78,7 @@ def serve(folder):
     @app.tool()
     def manual():
         """Read the repair skill, verified scores and rejected strategies."""
-        return dict(skill=(folder/'repair-skill.md').read_text(),options={
+        return dict(skill=(folder/'repair-skill.md').read_text(encoding="utf-8"),options={
             key:{k:v for k,v in row.items() if k!='fingerprint'}
             for key,row in review['options'].items()})
 

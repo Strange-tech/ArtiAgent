@@ -9,9 +9,24 @@ from unittest.mock import patch
 
 import trimesh
 
-from generation.cli import main, summarize
+from generation.cli import emit, main, payload, summarize
 from synthesis.source import prepare
 from modeling.blender import executable
+
+
+class JsonPipes(unittest.TestCase):
+    def test_utf8_input_and_lossless_output_on_legacy_code_page(self):
+        message = {"name": "滑轨 ⚙"}
+        raw = json.dumps(message, ensure_ascii=False).encode("utf-8")
+        with (
+            io.TextIOWrapper(io.BytesIO(raw), encoding="gbk") as source,
+            io.TextIOWrapper(io.BytesIO(), encoding="gbk") as target,
+            patch("sys.stdin", source),
+            redirect_stdout(target),
+        ):
+            emit(payload("-"))
+            target.flush()
+            self.assertEqual(json.loads(target.buffer.getvalue()), message)
 
 
 class CodexToolsTests(unittest.TestCase):

@@ -1,11 +1,8 @@
 """Host dispatch and diagnostic provenance for the optional C2 probes."""
 
-import importlib.util
 import io
 import json
-import os
 import shutil
-import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -16,12 +13,9 @@ import trimesh
 
 from generation.cli import main, summarize
 from verification.external import categories, evaluate, robustness_probes
+from verification.physics import mujoco_python
 
-HAVE_WORKER = shutil.which("c++") and (
-    os.getenv("ARTIAGENT_MUJOCO_PYTHON")
-    or (Path(sys.executable).resolve().parents[2] / "mujoco/bin/python").is_file()
-    or importlib.util.find_spec("mujoco")
-)
+HAVE_WORKER = shutil.which("c++") and mujoco_python(available_only=True)
 
 
 class RobustExternal(unittest.TestCase):

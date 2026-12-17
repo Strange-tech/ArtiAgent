@@ -31,12 +31,12 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(hinge["lower_blocking_pair"], "a / b")
             self.assertEqual(float(drawer["required_upper"]), 12)
             self.assertEqual(drawer["status"], "unknown")
-            html = (out / "index.html").read_text()
+            html = (out / "index.html").read_text(encoding="utf-8")
             self.assertIn("01/a%20b/range.json", html)
             self.assertEqual(html.count("</script>"), 1)
-            self.assertIn("|run|2|1|0|0|1|1|", (out / "README.md").read_text())
+            self.assertIn("|run|2|1|0|0|1|1|", (out / "README.md").read_text(encoding="utf-8"))
 
     def test_no_candidates(self):
         with tempfile.TemporaryDirectory() as tmp:
             write_report(tmp, [])
-            self.assertIn("const records=[]", (Path(tmp) / "index.html").read_text())
+            self.assertIn("const records=[]", (Path(tmp) / "index.html").read_text(encoding="utf-8"))

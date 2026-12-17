@@ -244,6 +244,7 @@ class ImportsAndHistory(unittest.TestCase):
             from examples.generation import fixture
 
             contract, design = fixture("contract"), fixture("design")
+            design["design"] += "\n# 转轴 ⚙\n"
             contract["tests"] = [
                 dict(op="search", args=dict(joint="pivot", tolerance_mm=1.0))
             ]
@@ -257,6 +258,7 @@ class ImportsAndHistory(unittest.TestCase):
 
             act("submit", **design)
             old = work(root)
+            self.assertEqual((old / "design.py").read_bytes(), design["design"].encode("utf-8"))
             act("revise", design=design["design"] + "\n ", plan=design["plan"])
             entries = act("history")["snapshots"]
             self.assertEqual(len(entries), 2)

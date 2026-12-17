@@ -5,12 +5,12 @@ import math
 import os
 from pathlib import Path
 import subprocess
-import sys
 
 import numpy as np
 from scipy.spatial.transform import Rotation
 
 from ..solids import SurfaceDistances, solid, unit
+from . import mujoco_python
 
 
 def stations(limits, teeth):
@@ -112,12 +112,11 @@ def discrete_probe(meshes, plan, source, name, demand, out=None, cycles=1):
     path.mkdir(exist_ok=True, parents=True)
     (path/"inputs.json").write_text(json.dumps(spec, allow_nan=False))
     np.savez(path/"mesh_samples.npz", **samples)
-    sibling = Path(sys.executable).resolve().parents[2] / "mujoco/bin/python"
-    python = os.getenv("ARTIAGENT_MUJOCO_PYTHON") or (str(sibling) if sibling.is_file() else sys.executable)
+    python = mujoco_python()
     try:
         proc = subprocess.run([python, "-I", str(Path(__file__).with_name("lock_trial.py")), str(path)],
                               timeout=max(1, int(os.getenv("ARTIAGENT_DRIVE_TIMEOUT_S", "900"))),
-                              capture_output=True, text=True)
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
     except subprocess.TimeoutExpired:
         return dict(result, reason="Staged drive timed out")
     (path/"worker.log").write_text(proc.stdout + proc.stderr)

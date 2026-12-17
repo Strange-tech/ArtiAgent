@@ -1,6 +1,5 @@
 import io
 import json
-import shutil
 import sys
 import tempfile
 import unittest
@@ -159,8 +158,8 @@ class BooleanEvidence(unittest.TestCase):
             self.assertFalse(render(self.out.with_name("four"), full=True))
 
     @unittest.skipUnless(
-        sys.platform == "darwin" and shutil.which("sandbox-exec"),
-        "macOS Seatbelt required",
+        blender.sandbox.supported(),
+        "Native OS sandbox required",
     )
     def test_real_blender_cut_and_regrowth_keep_reference(self):
         try:

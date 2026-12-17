@@ -9,7 +9,7 @@ import numpy as np
 
 def save(path, data):
     Path(path).write_text(
-        json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
     )
 
 

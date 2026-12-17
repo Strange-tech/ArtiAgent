@@ -1,6 +1,5 @@
 """Physical C2. Exercise the native broad phase and the real isolated worker."""
 
-import importlib.util
 from itertools import combinations
 import json
 import os
@@ -10,26 +9,61 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import trimesh
 
-from verification.physics.free import describe
+from verification.physics import mujoco_python
+from verification.physics.free import _edge_probes, describe
 from verification.physics.mesh_contacts import ContactScene, Surface, pair
 
 
 PHYSICS = Path(__file__).resolve().parents[1] / "verification" / "physics"
-WORKER = os.getenv("ARTIAGENT_MUJOCO_PYTHON")
-if not WORKER:
-    sibling = Path(sys.executable).resolve().parents[2] / "mujoco/bin/python"
-    if sibling.is_file():
-        WORKER = str(sibling)
-    elif importlib.util.find_spec("mujoco"):
-        WORKER = sys.executable
+WORKER = mujoco_python(available_only=True)
+
+
+class WorkerSelection(unittest.TestCase):
+    def test_conda_worker_paths_and_priority(self):
+        for platform, relative in [("win32", "python.exe"), ("linux", "bin/python")]:
+            with self.subTest(platform=platform), tempfile.TemporaryDirectory() as tmp:
+                worker = Path(tmp) / "mujoco" / relative
+                worker.parent.mkdir(parents=True)
+                with (
+                    patch.object(sys, "platform", platform),
+                    patch.object(sys, "prefix", str(Path(tmp) / "artiagent")),
+                    patch.dict(os.environ, ARTIAGENT_MUJOCO_PYTHON=""),
+                    patch("importlib.util.find_spec", return_value=None),
+                ):
+                    self.assertIsNone(mujoco_python(available_only=True))
+                    self.assertEqual(mujoco_python(), sys.executable)
+                    worker.touch()
+                    self.assertEqual(mujoco_python(available_only=True), str(worker))
+                    self.assertEqual(mujoco_python(), str(worker))
+                    os.environ["ARTIAGENT_MUJOCO_PYTHON"] = "explicit-worker"
+                    self.assertEqual(mujoco_python(), "explicit-worker")
 
 
 @unittest.skipUnless(shutil.which("c++"), "Optional C++17 contact kernel unavailable")
 class SceneContactTests(unittest.TestCase):
+    def test_long_crossing_lips_are_seen_between_vertices(self):
+        # Both bars have all eight corners outside the other solid, while
+        # the exposed edges cross in a small patch between the corners.
+        a = trimesh.creation.box([20, 1, 1])
+        b = trimesh.creation.box([1, 20, 1])
+        left = Surface(a.vertices, a.faces, a.vertices)
+        right = Surface(b.vertices, b.faces, b.vertices)
+        pose = (np.eye(3), np.zeros(3), right, np.eye(3), [0, 0, .96])
+        self.assertFalse(len(pair(left, *pose)))
+        for pitch in (.2, .1):
+            points = _edge_probes(a, pitch)
+            # Only the 12 physical edges, no coplanar triangle diagonals.
+            self.assertEqual(len(points), 4 * (20 / pitch - 1) + 8 * (1 / pitch - 1))
+            ridge = Surface(a.vertices, a.faces, np.vstack([a.vertices, points]))
+            contacts = pair(ridge, *pose)
+            self.assertAlmostEqual(contacts[0, 0], -.04)
+            np.testing.assert_allclose(contacts[0, 4:], [0, 0, 1], atol=1e-10)
+
     def test_same_contacts_as_all_pairs_through_rotation_separation_and_reentry(self):
         box = trimesh.creation.box([5, 5, 3])
         samples = np.vstack([box.vertices, box.triangles_center])
@@ -59,18 +93,19 @@ class SceneContactTests(unittest.TestCase):
 
 @unittest.skipUnless(WORKER and shutil.which("c++"), "MuJoCo/C++ worker unavailable")
 class DrivenContactTests(unittest.TestCase):
-    def invoke(self, **settings):
+    def invoke(self, heights=(5.2, 5.2), **settings):
         with tempfile.TemporaryDirectory() as home:
             path = Path(home)
             meshes = {"base": trimesh.creation.box([70, 30, 4])}
-            for name, y in [("driver", -6), ("other", 6)]:
-                meshes[name] = trimesh.creation.box([6]*3).apply_translation([0, y, 5.2])
+            blocks = [("driver", -6, heights[0]), ("other", 6, heights[1])]
+            for name, y, z in blocks:
+                meshes[name] = trimesh.creation.box([6]*3).apply_translation([0, y, z])
             plan = dict(parts={name: name for name in meshes},
                         assembly=[dict(part="base", print_with=["driver", "other"])])
             source = dict(links={name: {} for name in meshes}, joints=[
                 dict(name=name, parent="base", child=name, axis=[1, 0, 0],
-                     type="prismatic", origin_mm=[0, y, 5.2], limits=[0, 2])
-                for name, y in [("driver", -6), ("other", 6)]])
+                     type="prismatic", origin_mm=[0, y, z], limits=[0, 2])
+                for name, y, z in blocks])
             spec, arrays = describe(meshes, plan, source)
             spec.update(drive_targets=["driver"], cycles=1, bidirectional=True)
             spec.update(settings)
@@ -106,6 +141,55 @@ class DrivenContactTests(unittest.TestCase):
         self.assertEqual(row["outcome"], "inconclusive")
         self.assertEqual(row["trace"][-1]["t"], row["termination"]["t_s"])
         self.assertEqual(len(row["integration"]["attempts"]), 1)
+
+    def test_fast_fall_refines_from_rest_without_relaxing_the_small_gap(self):
+        from verification.external import drive_readout
+
+        # The gap under the driver sets the guard. The independent falling
+        # block first hits the base at much higher speed than the driver.
+        result = self.invoke(heights=(5.052, 9.985))
+        row, = result["trials"]
+        integration = row["integration"]
+        attempts = integration["attempts"]
+        self.assertGreater(len(attempts), 2, attempts)
+        self.assertEqual(integration["nominal_dt_s"], .0004)
+        for i, a in enumerate(attempts):
+            self.assertEqual(a["dt_s"], .0004 / 2**i)
+            self.assertEqual(a["contact_time_s"], 2.5 * a["dt_s"])
+            self.assertAlmostEqual(a["numerical_guard_mm"], .026)
+            if not a["drive_started"]:
+                self.assertEqual(a["phase"], "settling")
+                self.assertEqual(a["termination"]["kind"], "penetration")
+                self.assertEqual(a["peak_contact"]["parts"], ["base", "other"])
+                self.assertGreater(a["peak_penetration_mm"], a["numerical_guard_mm"])
+        self.assertTrue(row["drive_started"], attempts)
+        self.assertEqual(row["settled_time_s"], row["drive_start_s"])
+        self.assertAlmostEqual(row["drive_start_s"], .24)
+        self.assertLessEqual(row["settling_peak_penetration_mm"], row["numerical_guard_mm"])
+        self.assertLess(row["settling_peak_contact"]["t"], row["drive_start_s"])
+        self.assertEqual(row["trace"][0]["poses"]["other"][:3], [0., 0., 0.])
+        summary, = drive_readout(result)["integration"]
+        self.assertEqual(summary["dt_s"], attempts[-1]["dt_s"])
+        self.assertEqual(summary["attempted_dt_s"], [a["dt_s"] for a in attempts])
+
+    def test_unresolved_impact_stops_at_resolution_floor(self):
+        row, = self.invoke(heights=(5.0001, 9.985))["trials"]
+        self.assertEqual(row["outcome"], "inconclusive")
+        self.assertFalse(row["drive_started"])
+        self.assertEqual(row["termination"]["kind"], "penetration")
+        self.assertEqual([a["dt_s"] for a in row["integration"]["attempts"]],
+                         [.0002, .0001, .00005, .000025])
+        self.assertAlmostEqual(row["numerical_guard_mm"], .00005)
+
+    def test_driven_band_violation_is_preserved_without_retry(self):
+        result = self.invoke(drive_limits={"driver": {"max_effort": 2., "speed": 10000.}})
+        row, = result["trials"]
+        attempt, = row["integration"]["attempts"]
+        self.assertEqual(attempt["phase"], "drive")
+        self.assertTrue(attempt["drive_started"])
+        self.assertEqual(attempt["termination"]["kind"], "displacement")
+        self.assertEqual(row["outcome"], "inconclusive")
+        self.assertEqual(row["termination"], attempt["termination"])
 
     def test_guard_checks_actual_motion_of_long_pin_and_preserves_limit(self):
         # The MuJoCo module lives in the isolated worker environment.

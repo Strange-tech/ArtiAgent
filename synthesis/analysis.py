@@ -7,6 +7,7 @@ import numpy as np
 
 from .installation_sites import find_sites
 from .dof import MULTI, guide
+from .fabrication import compact as compact_fabrication, fabrication_options
 from .local_geometry import measure, neighborhood
 from .mechanisms import rank
 from .missing_constraints import identify
@@ -113,7 +114,7 @@ def analyze(work, *, region=None):
                 row, use, contract["fixed_plan"].get("process") or {}
             )
         rows.append(row)
-    return dict(
+    report = dict(
         version=2,
         mechanisms=[{k:v for k,v in m.items() if k != "waypoints"} for m in mechanisms],
         mechanism_suggestions=suggest_mechanisms(source, contract),
@@ -129,6 +130,10 @@ def analyze(work, *, region=None):
         ),
         joints=rows,
     )
+    fabrication = fabrication_options(work, source, contract)
+    if fabrication is not None:
+        report["fabrication"] = fabrication
+    return report
 
 
 def select(report, name):
@@ -143,6 +148,8 @@ def select(report, name):
 def summary(report):
     """Bound prompt size while keeping the evidence and unaddressed paths discoverable."""
     out = {k: v for k, v in report.items() if k != "joints"}
+    if "fabrication" in report:
+        out["fabrication"] = compact_fabrication(report["fabrication"])
     out["detail"] = (
         "Call joint_analysis(joint) for path IDs, sites, evidence and other layouts."
     )

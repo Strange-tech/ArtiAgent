@@ -27,9 +27,10 @@ def repack(run, *, bed=None, automatic=False, provisional=False, output=None):
     if automatic:
         plan["print_rotation_deg"] = {}
     original_plan = plan.copy()
-    meshes, plan = print_units(meshes, plan)
+    members = meshes
+    meshes, plan = print_units(members, plan)
     names = list(meshes)
-    plan["print_rotation_deg"] = orientations(meshes, plan)
+    plan["print_rotation_deg"] = orientations(meshes, plan, members=members)
     parent = Path(output).resolve() if output else run
     parent.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="layout-", dir=parent))

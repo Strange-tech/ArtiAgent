@@ -87,11 +87,30 @@ python main.py call "$R/physical" "$A" joint_analysis '{"joint":"pivot"}'
 ## 第四步，生成并回放
 
 ```sh
-python main.py generate "$R/physical" "$A" '先测量原件，补全实体连接。根据反例局部优化并对最终候选执行 verify。报告未解决问题。'
+python main.py generate "$R/physical" "$A" --progress '先测量原件，补全实体连接。根据反例局部优化并对最终候选执行 verify。报告未解决问题。'
 python main.py review "$R/physical" "$A"
 ```
 
+`--progress` 将 Agent 的公开说明、工具调用和构建阶段实时写到终端的标准错误流，标准输出仍为最终 JSON。Windows 的 `run.ps1` 默认启用。连续射线查询按次数汇总，客户端运行期间若 15 秒没有可显示的事件，会提示等待时长。等待提示仅说明本地进程仍在等待，不能证明远端正在计算。
+
+在会话目录查看 `codex-*.progress.log` 的时间线、`codex-*.stderr.log` 的原始诊断和 `codex-*.jsonl` 的原始事件。只有客户端明确报告切换到 HTTPS 时，时间线才会显示已切换。工具调用完成、编译结束、独立验证通过是三个不同的状态。以当前版本的 `review` 和完整报告为准。
+
+实体实验结束后，`generate` 根据当前候选的审计记录导出展示文件。使用 `run.ps1` 时文件位于实验根目录，与 `result.json` 同级。自定义会话目录名为 `session` 时也使用父目录，其他目录名则使用会话下的 `exports/`。导出不会更改候选、验收报告或实验退出码。
+
+- C1 的 `model.blend` 保留装配零位的独立网格，`assembly.png` 和 `exploded.png` 分别展示装配状态和分离布局。`preview.html` 可按指定的手轮坐标联动播放。
+- C2 的 `simulation.mp4` 使用存档中的 MuJoCo 位姿，需要 PATH 上的 C++17 编译器和支持 `libx264` 的 FFmpeg。缺少轨迹时跳过视频，超时轨迹保留实际终止状态。`verification.html` 可离线播放独立验证路径和下载复核记录。
+- C2 的每个打印盘都保留原编号。用 Bambu Studio 打开 `plate-01.3mf` 查看排版，打开 `plate-01.sliced.3mf` 预览切片路径。仅复制该盘切片检查通过的切片文件，跳过原因记录在 `exports.skipped`。导出不会重新切片，打印前仍需核对制造验证报告。
+- 查看 `exports.files`、`exports.preserved` 和 `exports.errors` 了解各文件的生成情况。有 `result.json` 和 `session/` 的旧实验可执行 `python main.py export-results <实验目录>` 补齐缺失文件。已有同名文件会保留。此命令只核对存档并导出，不调用模型，也不重新验证。
+
 Agent 根据 C1 证据选择机构，在 `plan.design` 中解释采用或放弃建议的理由，通过 `submit` 提交完整 `design.py` 和计划字段。已有脚本不会自动成为本轮候选。保存返回的报告路径、候选快照、anchor 和审计摘要，区分已验证、失败、未知及预算耗尽。
+
+### FDM 制造方案与复核
+
+对于多件 FDM 输入，C1 的 `synthesis.fabrication` 在六个主方向比较源几何的接床、离床和悬垂情况，列出分件、共印及局部组合候选。Agent 决定分组和安装方式。初筛没有验证修改后的几何、支撑或装配。
+
+C2 按每个打印单元的共同坐标核对各成员的起印高度。在切片器可用且存在多个可行朝向时，同一分组最多试切三组布局，保持显式指定的打印面和工艺参数。试切记录在构建目录的 `pose_trials/`。系统根据切片警告、悬空、支撑移除和轮廓偏差比较布局，对选中姿态再单独排盘、切片、检查。所有候选都可能受阻。单次试切的通过不能替代最终验证。
+
+`compile` 和 `verify` 返回的 `print_review` 包含试切对比、最终切片警告和需复核的成员。检查 `fabrication_route.gates` 中的 `floating_components`、`support_feasibility`、`support_removal` 和已声明螺纹装配的 `thread_printability`。未观测到实际支撑移除或首次活动时保留相应未知项。修改打印分组需重新说明装配顺序，并重新验证运动、防脱和制造条件。
 
 受限 `compile` 和 `verify` 会尝试按原路径编号在候选网格上回放源模型的额外运动和越界运动。回放只作诊断，按声明归属把同一运动组的零件刚性绑定。连接件相对滑脱、新出现的耦合运动和全行程可用性仍需独立验证。缺件、初始干涉或分组不明时先处理未知项。
 

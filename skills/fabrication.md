@@ -38,6 +38,10 @@ Use C2's measured angles and distances. Distinguish a first threshold crossing f
 
 ### Fabrication route
 
+Read `print_review.plates` for the slicer's own warnings, including successful slices. Inspect `print_review.findings` by plate and part. The support checks use the final bed pose of the whole print unit. A successful single-unit assembly check only means there are no insertion steps. Elevated starts, support access, first release, travel and deposited contours have separate evidence. For declared threaded steps, `thread_printability` identifies discrepancies on either mating part for local review. Only physical trials can establish printed fit.
+
+When automatic poses are available, `print_review.poses` records the bounded layout comparison. The final slice is independent. Use the measurements to locate which units need a changed pose, grouping, insertion path or geometry. A missing profile requires host configuration. Respect the frozen printer, material, gaps, edit regions and motion requirements.
+
 Each assembly step installs one build unit. For loose parts use the existing
 single-part steps. To print moving shells together, declare e.g.
 `{"part":"frame","print_with":["rotor"]}` in the assembly list and use one

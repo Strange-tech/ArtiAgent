@@ -300,7 +300,9 @@ def scan_layers(parts, layers, width, cuts=()):
     }
 
 
-def _audit(build, checks, cuts=()):
+def _audit(build, checks, cuts=(), *, plate_dir=None):
+    # Trial layouts have their own slice archives but the same assembled solids.
+    plate_dir = build / "print" if plate_dir is None else Path(plate_dir)
     layout = next((r for r in checks if r["stage"] == "plate_layout"), {})
     slices = {
         r.get("plate"): r
@@ -313,7 +315,7 @@ def _audit(build, checks, cuts=()):
         or layout.get("unplaced_size_mm")
     ):
         raise ValueError("Incomplete plate layout")
-    if layout != json.loads((build / "print/layout.json").read_text()):
+    if layout != json.loads((plate_dir / "layout.json").read_text()):
         raise ValueError("Plate placement record changed")
     members = []
     plates = []
@@ -325,7 +327,7 @@ def _audit(build, checks, cuts=()):
             or record.get("file") != key + ".sliced.3mf"
         ):
             raise ValueError("No authenticated toolpath for " + key)
-        path = build / "print" / record["file"]
+        path = plate_dir / record["file"]
         parts = plate_parts(build, p["items"], path)
         members.extend(parts)
         with zipfile.ZipFile(path) as z:
@@ -348,11 +350,12 @@ def _audit(build, checks, cuts=()):
     return plates
 
 
-def inspect_fidelity(build, checks, cut_report=None):
+def inspect_fidelity(build, checks, cut_report=None, *, plate_dir=None):
     """Return scoped evidence. A contour change alone does not establish a weak part."""
     out = {"stage": "slicing_fidelity", "status": "unknown", "scope": SCOPE}
     try:
-        plates = _audit(Path(build), checks, (cut_report or {}).get("findings", []))
+        plates = _audit(Path(build), checks, (cut_report or {}).get("findings", []),
+                        plate_dir=plate_dir)
     except (
         ValueError,
         TypeError,
@@ -446,6 +449,32 @@ def scan_build(build, *, checks=None, inputs=None, provisional=None):
         "local_cut_quality": cuts,
         "slicing_fidelity": inspect_fidelity(build, checks, cuts),
     }
+
+
+def thread_checks(plan, fidelity):
+    """Screen the two prints of a declared threaded installation, without claiming fit."""
+    for step in plan.get("assembly", []):
+        if "thread" not in step:
+            continue
+        pair = [step["part"], step["thread"]["receiver"]]
+        events = [
+            dict(plate=plate["plate"], kind=f["kind"], parts=f["parts"],
+                 layer_range=f["layer_range"], bounds_mm=f["bounds_mm"], evidence=f["evidence"])
+            for plate in fidelity.get("plates", []) for f in plate["findings"]
+            if f["affected_layers"] >= 2 and set(f["parts"]).intersection(pair)
+        ]
+        if any(f["evidence"] == "missing_cut_stock" for f in events):
+            status, reason = "fail", "Missing deposited stock on a declared threaded part"
+        elif events:
+            status, reason = "unknown", "Review repeated discrepancies on the threaded parts at the reported layers"
+        elif not fidelity.get("plates") or any(p.get("warnings") for p in fidelity["plates"]):
+            status, reason = "unknown", "Incomplete registered layer evidence for the threaded parts"
+        else:
+            status, reason = "pass", "No repeated discrepancy detected on either sampled part"
+        yield dict(stage="thread_printability", status=status, part=pair[0], parts=pair,
+                   reason=reason, findings=events[:8], finding_count=len(events),
+                   scope="Part-level contour screen. A discrepancy may be outside the thread. "
+                         "Flank engagement, clearance after printing and strength still need tests.")
 
 
 def brief(report):

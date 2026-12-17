@@ -1,7 +1,5 @@
 import json
 import os
-import shutil
-import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,6 +9,7 @@ import trimesh
 from PIL import Image
 
 from modeling.blender import executable
+from modeling.sandbox import supported
 from synthesis.source import prepare
 from verification.compiler import compile_design
 from verification.geometry import query
@@ -27,8 +26,8 @@ class IterationTests(unittest.TestCase):
     def test_local_change_and_import_invalidation(self):
         try:
             executable()
-            if sys.platform != "darwin" or not shutil.which("sandbox-exec"):
-                self.skipTest("macOS Seatbelt unavailable")
+            if not supported():
+                self.skipTest("Native OS sandbox unavailable")
         except FileNotFoundError:
             self.skipTest("Blender unavailable")
         w = self.w

@@ -1,4 +1,4 @@
-import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -60,7 +60,15 @@ class Contract(unittest.TestCase):
                 (p / "mesh").write_bytes(data)
                 with self.assertRaises(ValueError):
                     native.triangles(p / "mesh")
-            (p / "link").symlink_to(p / "mesh")
+            # The mesh must pass by itself, so rejection is due to the link.
+            (p / "mesh").write_bytes(bytes(80) + (1).to_bytes(4, "little") + bytes(50))
+            native.triangles(p / "mesh")
+            try:
+                (p / "link").symlink_to(p / "mesh")
+            except OSError as exc:
+                if getattr(exc, "winerror", None) != 1314:
+                    raise
+                (p / "link").hardlink_to(p / "mesh")
             with self.assertRaises(ValueError):
                 native.triangles(p / "link")
 
@@ -80,10 +88,17 @@ class Contract(unittest.TestCase):
                 session.call(p, s["anchor"], "author", dict(backend="bpy"))
 
 
-@unittest.skipUnless(
-    sys.platform == "darwin" and shutil.which("sandbox-exec"), "macOS Seatbelt required"
-)
+@unittest.skipUnless(native.supported(), "Native OS sandbox required")
 class Integration(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows AppContainer lifecycle")
+    def test_worker_timeout_releases_staging_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "worker.py").write_text("import time\ntime.sleep(30)\n")
+            with self.assertRaises(subprocess.TimeoutExpired):
+                native.isolated(root, timeout=0.25)
+        self.assertFalse(root.exists())
+
     def test_os_denials_without_lint(self):
         # Exercise actual OS policy, intentionally bypassing all model lint.
         with tempfile.TemporaryDirectory() as d:
@@ -101,15 +116,17 @@ for name,op in [
  ('report_write',lambda:marker.write_text('changed')),
  ('new_file',lambda:Path('other').write_text('x')),
  ('network',lambda:socket.create_connection(('127.0.0.1',9),1)),
- ('child',lambda:subprocess.run(['/usr/bin/true'],check=True)),
+ ('child',lambda:subprocess.run([str(Path(os.environ['SystemRoot'])/'System32/where.exe'), 'where.exe']
+                              if os.name=='nt' else ['/usr/bin/true'],check=True)),
  ('symlink',lambda:Path('escape').symlink_to(marker)),
  ('worker_write',lambda:Path('worker.py').write_text('changed'))]:
  try: op()
  except OSError as e:
-  assert e.errno in (errno.EPERM,errno.EACCES),(name,e)
+  assert e.errno in (errno.EPERM,errno.EACCES) or (
+    os.name=='nt' and (name,e.winerror) in [('child',367),('symlink',1314),('network',10013)]),(name,e)
   print('DENIED',name)
  else: raise AssertionError(name)
-""")
+""", encoding="utf-8")
             log = native.isolated(w)
             self.assertEqual(log.count("DENIED"), 7, log)
             self.assertEqual(marker.read_text(), "untouched")

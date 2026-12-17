@@ -14,6 +14,8 @@ Use `visual_pair(before, after, joint)` with two distinct compiled snapshot IDs 
 
 ## Assembly and neighbouring parts
 
+For `review_print_strategy`, compare the final plate findings with the alternate trial layouts. If a conflict persists, compare a feasible change of unit boundaries or local geometry within the design permissions. A grouping change requires an explicit assembly order and renewed verification of fit, access, retention and motion. Use `revise` and `compile` to compare alternatives, then `verify` the selected candidate independently. Keep the evidence for rejected layouts. Do not trade manufacturing failures against a better appearance or fewer warnings.
+
 You choose which design to try and whether to keep it. The refinement tools supply measurements,
 experiments and optional editing tools. No fixed order of repair strategies is
 required. Preserve intended travel, the assembled appearance and the other

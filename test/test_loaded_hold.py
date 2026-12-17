@@ -1,10 +1,7 @@
 """Checks on optional contact release with internal screw stretch."""
-import importlib.util
 import json
-import os
 from pathlib import Path
 import shutil
-import sys
 from tempfile import TemporaryDirectory
 import unittest
 from xml.etree import ElementTree as ET
@@ -15,14 +12,11 @@ if __package__:
     from .test_clamp_geometry import fixture
 else:
     from test_clamp_geometry import fixture
+from verification.physics import mujoco_python
 from verification.physics.operation import evaluate_operations
 from verification.physics.loaded import prepare, screen
 
-HAVE_WORKER = shutil.which("c++") and (
-    os.environ.get("ARTIAGENT_MUJOCO_PYTHON")
-    or (Path(sys.executable).resolve().parents[2]/"mujoco/bin/python").is_file()
-    or importlib.util.find_spec("mujoco")
-)
+HAVE_WORKER = shutil.which("c++") and mujoco_python(available_only=True)
 
 
 def configured():

@@ -171,7 +171,9 @@ def prepare(urdf, workspace, *, motion_spec=None):
             link["module"]: [v["module"] for v in link["visuals"]]
             for link in info.values()
         }
-        design.write_text("VISUALS = " + repr(groups) + "\n" + SOURCE_BUILD)
+        design.write_text(
+            "VISUALS = " + repr(groups) + "\n" + SOURCE_BUILD, encoding="utf-8", newline="\n"
+        )
     if not (work / "plan.json").exists():
         save(
             work / "plan.json",

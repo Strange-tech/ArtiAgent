@@ -103,6 +103,7 @@ def inspect_slice(path, *, expected_units=None, snap_profile=None):
             **audit,
             toolpath_sha256=digest.hexdigest(),
             features=sorted(features),
+            initial_layer_height_mm=profile.get("initial_layer_print_height"),
             profile={
                 k: profile.get(k)
                 for k in (
@@ -119,6 +120,21 @@ def inspect_slice(path, *, expected_units=None, snap_profile=None):
                 )
             },
         )
+
+
+def support_warning(message):
+    """Recognize support diagnostics, independently of the slicer's exit code."""
+    text = message.casefold().replace("_", " ")
+    for kind, pattern in (
+        ("floating_regions", r"floating (?:regions?|parts?|objects?|islands?)|悬空区域|悬空部分"),
+        ("cantilever", r"(?:floating )?cantilevers?|悬臂"),
+        ("overhang", r"(?:large|severe|unsupported) overhangs?|悬垂"),
+        ("needs_support", r"enable support generation|needs? supports?\b|需要支撑|开启支撑"),
+    ):
+        if re.search(pattern, text):
+            item = re.search(r"\bobject\s+([\w.-]+)\s+has\b", message, re.I)
+            return dict(kind=kind, **({"print_unit": item[1]} if item else {}))
+    return {}
 
 
 def slice_diagnostics(path):
@@ -144,6 +160,7 @@ def slice_diagnostics(path):
                 continue
             finding = dict(message=msg, field=key, plate=plate.get("id"))
             part = re.search(r"(?im)^\s*Object:\s*([^\r\n]+)", msg)
+            finding.update(support_warning(msg))
             height = re.search(r"empty layer between\s+([0-9.]+)\s+and\s+([0-9]+(?:\.[0-9]+)?)", msg, re.I)
             if part:
                 finding["print_unit"] = part[1].strip()
@@ -160,7 +177,7 @@ def slice_diagnostics(path):
 
 
 def slice_plates(out, files, *, preset=None, snap_profile=None):
-    from .bambu_profile import resolve_a1, validate_a1
+    from .bambu_profile import DEFAULT_BIN, resolve_a1, validate_a1
 
     preset = preset or os.getenv("ARTIAGENT_BAMBU_PRESET")
     if snap_profile is not None and not preset:
@@ -179,9 +196,7 @@ def slice_plates(out, files, *, preset=None, snap_profile=None):
         "BAMBU_PROCESS_JSON",
         "BAMBU_FILAMENT_JSON",
     )
-    executable = (
-        os.getenv(keys[0]) or "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
-    )
+    executable = os.getenv(keys[0]) or DEFAULT_BIN
     if preset:
         try:
             settings = resolve_a1(out / "profiles", snap_profile=snap_profile)
@@ -232,6 +247,7 @@ def slice_plates(out, files, *, preset=None, snap_profile=None):
                     str(out / file),
                 ],
                 cwd=out,
+                stdin=subprocess.DEVNULL,
                 timeout=240,
                 text=True,
                 errors="replace",
@@ -239,7 +255,7 @@ def slice_plates(out, files, *, preset=None, snap_profile=None):
                 capture_output=True,
             )
             log = proc.stdout + proc.stderr
-            (out / (name + ".slice.log")).write_text(log)
+            (out / (name + ".slice.log")).write_text(log, encoding="utf-8")
             if sidecar.is_file():
                 sidecar.replace(archive)
                 diag = slice_diagnostics(archive)

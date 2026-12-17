@@ -3,12 +3,12 @@
 import argparse
 import asyncio
 import json
-import os
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from .session import REFERENCES, ROOT, audit, init
+from .launch import server_environment
 from .typed_tools import MCP_TOOLS
 
 
@@ -21,7 +21,7 @@ async def client(root, anchor):
         command=sys.executable,
         args=["-m", "main", "serve", str(root), anchor],
         cwd=str(ROOT),
-        env={k: os.environ[k] for k in ["BLENDER_BIN"] if k in os.environ},
+        env=server_environment(),
     )
     async with stdio_client(server) as streams, ClientSession(*streams) as session:
         await session.initialize()
@@ -38,7 +38,7 @@ async def client(root, anchor):
                 if item.isError:
                     raise RuntimeError(item.content[0].text)
                 guide = json.loads(item.content[0].text)
-                expected = (ROOT / "skills/references" / f"{name}.md").read_text()
+                expected = (ROOT / "skills/references" / f"{name}.md").read_text(encoding="utf-8")
                 if (
                     guide != dict(reference=name, content=expected)
                     or not expected.strip()

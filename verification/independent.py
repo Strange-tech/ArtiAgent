@@ -22,7 +22,7 @@ def save(path, obj):
         obj, indent=2, ensure_ascii=False, allow_nan=False, default=lambda a: a.tolist()
     )
     with tempfile.NamedTemporaryFile(
-        "w", dir=path.parent, delete=False, encoding="utf8"
+        "w", dir=path.parent, delete=False, encoding="utf8", newline="\n"
     ) as f:
         f.write(raw + "\n")
     os.replace(f.name, path)

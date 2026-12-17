@@ -81,6 +81,16 @@ def drive_readout(result):
                                if n == row["joint"] or r.get("output")}
             info["observations"].append(trial)
         return info
+    # The top-level dt_s describes the input, not necessarily the accepted grid.
+    steps = [
+        dict(_select(t, "joint direction phase drive_started termination numerical_guard_mm "
+                        "settling_peak_penetration_mm peak_penetration_mm"),
+             dt_s=t["integration"].get("dt_s"),
+             attempted_dt_s=[a["dt_s"] for a in t["integration"].get("attempts", []) if "dt_s" in a])
+        for t in result.get("trials", []) if t.get("integration")
+    ]
+    if steps:
+        info["integration"] = steps
     if "mechanism_tracking" in result:
         info.update(_select(result, "engine fixture dt_s free_dofs scope evidence"))
         info["mechanism_tracking"] = {}
@@ -117,6 +127,7 @@ def _hold_readout(row):
 
 def categories(report, measured=None):
     """Index C2 evidence by question. Never promote a finite probe to a verdict."""
+    from .manufacturing.route import PRINT_SCREENS
     report = report_view(report)
     offline = measured is not None
     data = measured if offline else report
@@ -140,7 +151,7 @@ def categories(report, measured=None):
                                       "retention", "thread_pull", "physical", "retention_path", "angle_holding"),
         "assemblability": group("assembly", "co_print_gap", "thread_fit", "fabrication_route", "snap_contact"),
         "manufacturability": group("printability", "print_export",
-                                    "build_volume", "plate_layout", "slice", "slicing_fidelity"),
+                                    "build_volume", "plate_layout", "slice", "slicing_fidelity", *PRINT_SCREENS),
     }
     groups["geometry_validity"]["missing"] = data.get("missing", report.get("missing_parts", []))
     if not fresh:

@@ -31,7 +31,7 @@ from .solids import load_volume
 
 
 def read(p):
-    return json.loads(p.read_text())
+    return json.loads(p.read_bytes())
 
 
 def current(w):
@@ -72,7 +72,7 @@ def analyze(w, op, args):
 
         path = w / "views" / ("assembly-" + uuid4().hex[:10] + ".html")
         path.parent.mkdir(exist_ok=True)
-        path.write_text(html(meshes, plan, source))
+        path.write_text(html(meshes, plan, source), encoding="utf-8")
         return dict(view=str(path), revision=revision(w))
     if op not in ("play", "coupled", "gravity"):
         raise ValueError("Unknown analysis")

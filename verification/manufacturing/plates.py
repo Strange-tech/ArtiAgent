@@ -12,6 +12,9 @@ from .printing import print_mesh
 from modeling.export import save
 
 
+_BED_EPS_MM = 1e-4
+
+
 def settings(plan):
     bed = plan.get("bed_mm")
     provisional = bed is None or bool(plan.get("bed_provisional", False))
@@ -43,7 +46,7 @@ def fits(size, bed, margin):
 
 def support(mesh):
     """Uniform-density centre projection strictly inside the flat contact hull."""
-    on_bed = mesh.triangles[:, :, 2].max(axis=1) <= mesh.bounds[0, 2] + 1e-4
+    on_bed = mesh.triangles[:, :, 2].max(axis=1) <= mesh.bounds[0, 2] + _BED_EPS_MM
     area = float(mesh.area_faces[on_bed].sum())
     xy = mesh.triangles[on_bed, :, :2].reshape(-1, 2) - mesh.center_mass[:2]
     xy = xy[np.linalg.norm(xy, axis=1) > 1e-8]
@@ -69,60 +72,92 @@ def bed_yaw(mesh, bed, margin):
     return not best[0], best[2]
 
 
-def orientations(meshes, plan):
-    """Keep explicit poses. Otherwise try principal axes and large planar faces."""
+def _directions(mesh):
+    """Principal directions first, then large planar faces in deterministic order."""
+    yield from ([0, 0, 0], [180, 0, 0], [90, 0, 0], [-90, 0, 0], [0, 90, 0], [0, -90, 0])
+    normals, indices, inverse = np.unique(
+        mesh.face_normals.round(5), axis=0, return_index=True, return_inverse=True
+    )
+    area = np.bincount(inverse.ravel(), weights=mesh.area_faces)
+    for i in np.argsort(-area, kind="stable")[:10]:
+        if np.linalg.norm(normals[i]):
+            rot = trimesh.geometry.align_vectors(mesh.face_normals[indices[i]], [0, 0, -1])
+            yield np.rad2deg(trimesh.transformations.euler_from_matrix(rot)).tolist()
+
+
+def _pose_metrics(placed, parts, up, angle, bed, margin, explicit):
+    contact, stable = support(placed)
+    if explicit and fits(placed.extents, bed, margin):
+        can_fit, yaw = True, 0
+    else:
+        can_fit, yaw = bed_yaw(placed, bed, margin)
+    # Every member gets the unit's single Z translation. Bed yaw preserves Z.
+    starts = {name: float(np.min(part.vertices @ up)) for name, part in parts.items()}
+    bottom = min(starts.values())
+    starts = {name: z - bottom for name, z in starts.items()}
+    # A screening proxy only. No allowance for intervening geometry, bridges
+    # or support removal. The slicer and verification checks stay independent.
+    nz = placed.face_normals[:, 2]
+    z = placed.triangles_center[:, 2] - placed.bounds[0, 2]
+    down = (nz < -np.sqrt(0.5) - 1e-10) & (z > _BED_EPS_MM)
+    area = placed.area_faces[down]
+    return dict(
+        rotation_xyz_deg=[angle[0], angle[1], angle[2] + (yaw if can_fit else 0)],
+        explicit=explicit, fits=bool(can_fit), stable=stable,
+        contact_mm2=contact, height_mm=float(placed.extents[2]),
+        member_min_z_mm=starts, floating_count=sum(z > _BED_EPS_MM for z in starts.values()),
+        overhang_area_mm2=float(area.sum()),
+        overhang_moment_mm3=float(np.sum(area * -nz[down] * z[down])),
+    )
+
+
+def _pose_score(row, span):
+    # Compare relative to the same unit size in every pose, suppressing
+    # float32 STL noise. Contact area alone must not dominate overhang risk.
+    return (
+        row["fits"], row["stable"], -row["floating_count"],
+        -round(row["overhang_moment_mm3"] / span**3, 6),
+        -round(row["overhang_area_mm2"] / span**2, 6),
+        -round(max(row["member_min_z_mm"].values()) / span, 6),
+        -round(row["height_mm"] / span, 6),
+        round(row["contact_mm2"] / span**2, 6),
+    )
+
+
+def orientations(meshes, plan, *, members=None, alternatives=None):
+    """Rank unit poses for slicing. Explicit poses keep their bed-facing side."""
     explicit = plan.get("print_rotation_deg", {})
     if not isinstance(explicit, dict) or not explicit.keys() <= plan["parts"].keys():
         raise ValueError("Unknown part in print_rotation_deg")
     bed, margin, _, _ = settings(plan)
     chosen = {}
     for name, mesh in meshes.items():
-        if name in explicit:
-            angle = list(explicit[name])
-            placed = print_mesh(mesh, angle)
-            if not fits(placed.extents, bed, margin):
-                can_fit, yaw = bed_yaw(placed, bed, margin)
-                if can_fit:
-                    angle[2] += yaw
-            chosen[name] = angle
-            continue
-        angles = [
-            [0, 0, 0],
-            [180, 0, 0],
-            [90, 0, 0],
-            [-90, 0, 0],
-            [0, 90, 0],
-            [0, -90, 0],
-        ]
-        normals, indices, inverse = np.unique(
-            mesh.face_normals.round(5), axis=0, return_index=True, return_inverse=True
-        )
-        area = np.bincount(inverse.ravel(), weights=mesh.area_faces)
-        for i in np.argsort(-area)[:10]:
-            if not np.linalg.norm(normals[i]):
-                continue
-            rot = trimesh.geometry.align_vectors(
-                mesh.face_normals[indices[i]], [0, 0, -1]
-            )
-            angles.append(
-                np.rad2deg(trimesh.transformations.euler_from_matrix(rot)).tolist()
-            )
+        names = plan.get("unit_members", {}).get(name, [name])
+        if len(names) == 1:
+            parts = {name: mesh}
+        elif members is not None:
+            parts = {n: members[n] for n in names}
+        else:
+            # Older repack callers have only the concatenated unit. Do not
+            # infer names from the order of connected shells.
+            parts = {f"shell-{i}": m for i, m in enumerate(mesh.split(only_watertight=False))}
+        fixed = name in explicit
+        angles = [explicit[name]] if fixed else _directions(mesh)
+        seen = set()
         candidates = []
         for angle in angles:
             placed = print_mesh(mesh, angle)
-            area, stable = support(placed)
-            can_fit, yaw = bed_yaw(placed, bed, margin)
-            height = round(float(placed.extents[2]), 4)
-            # Prefer broad stable contact. When support is unavoidable keep the
-            # part low rather than standing a long arm on one small feature.
-            score = (
-                can_fit,
-                stable,
-                round(area, 4) if stable else -height,
-                -height if stable else round(area, 4),
-            )
-            candidates.append((score, [angle[0], angle[1], angle[2] + yaw]))
-        chosen[name] = max(candidates, key=lambda x: x[0])[1]
+            up = trimesh.transformations.euler_matrix(*np.deg2rad(angle), axes="sxyz")[2, :3]
+            key = tuple(up.round(8))
+            if key in seen:
+                continue
+            seen.add(key)
+            candidates.append(_pose_metrics(placed, parts, up, angle, bed, margin, fixed))
+        span = float(np.linalg.norm(mesh.extents))
+        candidates.sort(key=lambda row: _pose_score(row, span), reverse=True)
+        chosen[name] = candidates[0]["rotation_xyz_deg"].copy()
+        if alternatives is not None:
+            alternatives[name] = candidates[:3]
     return chosen
 
 

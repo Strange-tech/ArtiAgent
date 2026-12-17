@@ -1,11 +1,8 @@
 """Analytic motion, controller protocol, load and trace checks."""
-import importlib.util
 import json
 import math
-import os
 from pathlib import Path
 import shutil
-import sys
 from tempfile import TemporaryDirectory
 import unittest
 from xml.etree import ElementTree
@@ -16,6 +13,7 @@ from scipy.spatial.transform import Rotation
 
 from synthesis.dof import MULTI, chart
 from verification.dof import transform
+from verification.physics import mujoco_python
 from verification.physics.free import describe, screen
 from verification.physics.gravity_load import gravity_loads
 from verification.physics.holding import holding_trials
@@ -140,11 +138,7 @@ class MultiPhysics(unittest.TestCase):
 
 
     @unittest.skipUnless(
-        shutil.which("c++") and (
-            os.environ.get("ARTIAGENT_MUJOCO_PYTHON")
-            or (Path(sys.executable).resolve().parents[2] / "mujoco/bin/python").is_file()
-            or importlib.util.find_spec("mujoco")
-        ), "MuJoCo/C++ unavailable")
+        shutil.which("c++") and mujoco_python(available_only=True), "MuJoCo/C++ unavailable")
     def test_detached_free_body_cannot_pass(self):
         j = joint("universal")
         j["origin_mm"] = [21., 2., 0.]

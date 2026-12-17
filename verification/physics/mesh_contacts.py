@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import weakref
+from contextlib import ExitStack
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -20,16 +21,24 @@ import numpy as np
 @lru_cache(maxsize=1)
 def _library():
     # Build the trusted C2 kernel once per Python process, never model code.
-    with tempfile.TemporaryDirectory(prefix="artiagent-contact-") as tmp:
+    with ExitStack() as cleanup:
+        tmp = cleanup.enter_context(tempfile.TemporaryDirectory(prefix="artiagent-contact-"))
         src = Path(__file__).with_suffix(".cpp")
-        dest = Path(tmp) / "contacts.so"
-        link = "-dynamiclib" if sys.platform == "darwin" else "-shared"
+        if sys.platform == "win32":
+            # Link MinGW runtimes into the DLL without changing the DLL search path.
+            dest = Path(tmp) / "contacts.dll"
+            flags = ["-shared", "-static"]
+        else:
+            dest = Path(tmp) / "contacts.so"
+            flags = ["-fPIC", "-dynamiclib" if sys.platform == "darwin" else "-shared"]
         try:
             subprocess.run(
-                ["c++", "-std=c++17", "-O3", "-fPIC", link, str(src), "-o", str(dest)],
+                ["c++", "-std=c++17", "-O3", *flags, str(src), "-o", str(dest)],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 check=True,
                 text=True,
+                errors="replace",
                 timeout=90,
             )
         except subprocess.CalledProcessError as exc:
@@ -37,6 +46,13 @@ def _library():
                 "C++17 mesh contact build failed: " + exc.stderr[-800:]
             ) from exc
         lib = ct.CDLL(str(dest))
+        if sys.platform == "win32":
+            from _ctypes import FreeLibrary
+
+            # Windows locks mapped DLLs. Surface finalizers registered later
+            # run first at exit, then unload the DLL before deleting its folder.
+            cleanup.callback(FreeLibrary, lib._handle)
+            weakref.finalize(lib, cleanup.pop_all().close)
     p, i, d = ct.c_void_p, ct.c_int, ct.c_double
     lib.make_surface.argtypes = [p, i, p, i, p, i]
     lib.make_surface.restype = p

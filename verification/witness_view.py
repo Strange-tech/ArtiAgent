@@ -67,10 +67,13 @@ def frames(c, w, n=96):
     return result
 
 
-def tracks(out, row):
+def tracks(out, row, *, embed=False):
     result = {}
     for run in row["runs"]:
-        r = data(out / run["path"])
+        path = out / run["path"]
+        if path.resolve().parent != out.resolve() or path.suffix != ".json":
+            raise ValueError("Expected a local C2 trial record")
+        r = data(path)
         c = r["contract"]
         for index, scope in enumerate(r["scopes"]):
             w = scope["witness"]
@@ -84,6 +87,7 @@ def tracks(out, row):
             key = f"{r['seed']}-{index}"
             result[key] = dict(
                 file=run["path"],
+                **({"record": r} if embed else {}),
                 seed=r["seed"],
                 connector=w.get("connector"),
                 moving=c["moving"],
@@ -98,9 +102,10 @@ def tracks(out, row):
     return result
 
 
-def gallery(out):
+def gallery(out, *, standalone=None, build=None):
+    """Embed the underlying records when publishing outside the audit directory."""
     out = Path(out)
-    if (out / "comparison.json").exists():
+    if standalone is None and (out / "comparison.json").exists():
         rows = data(out / "comparison.json")
     else:
         rows = [
@@ -110,7 +115,7 @@ def gallery(out):
                 title="当前模型",
                 method="候选模型",
                 directory=".",
-                build=data(out / "preflight.json")["build"],
+                build=build or data(out / "preflight.json")["build"],
             )
         ]
     groups = {}
@@ -120,7 +125,7 @@ def gallery(out):
         objects[r["directory"]] = pack(Path(r["build"]))
         for j, t in zip(r["joints"], data(d / "contract.json")["targets"], strict=True):
             title = " ".join((r["case"], r["title"], j["joint"])).strip()
-            tracks_here = tracks(d, j)
+            tracks_here = tracks(d, j, embed=standalone is not None)
             for track in tracks_here.values():
                 track["file"] = str((d / track["file"]).relative_to(out))
             groups.setdefault(title, []).append(
@@ -139,11 +144,12 @@ def gallery(out):
                     reason=j.get("reason"),
                 )
             )
-    template = Path(__file__).with_name("witness_view.html").read_text()
+    template = Path(__file__).with_name("witness_view.html").read_text(encoding="utf-8")
     blob = json.dumps(
         dict(groups=groups, objects=objects),
         ensure_ascii=False,
         separators=(",", ":"),
         allow_nan=False,
     ).replace("<", "\\u003c")
-    (out / "index.html").write_text(template.replace("/*DATA*/", blob))
+    target = Path(standalone) if standalone is not None else out / "index.html"
+    target.write_text(template.replace("/*DATA*/", blob), encoding="utf-8")

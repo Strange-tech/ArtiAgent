@@ -62,7 +62,7 @@ def measurements(report):
 
 def function_targets(report, source, contract):
     """Minimum evidence for the two digital goals. The client judges suitability."""
-    from verification.manufacturing.route import report_view
+    from verification.manufacturing.route import PRINT_SCREENS, report_view
     from verification.evidence import classify, staged_drive
     from synthesis.mechanisms import resolve_mechanisms
     from verification.mechanism import members, tracking
@@ -219,7 +219,8 @@ def function_targets(report, source, contract):
         missing_digital_evidence=sorted(data_gaps),
         observed_conflicts=contradictions,
         missing_configuration=missing,
-        process_action=evidence.get("next_action"),
+        process_action=("review_print_strategy" if geometry.intersection(PRINT_SCREENS)
+                        and not missing else evidence.get("next_action")),
         physical_validation=dict(
             first_release=release,
             required_for_stop=False,

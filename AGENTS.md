@@ -2,6 +2,12 @@
 
 Run `python main.py --help` at the repository root in the artiagent environment. Use [the run guide](generation/README.md). Preserve user models, original inputs and experiment outputs. Use independent workspaces for comparisons.
 
+## Overleaf paper
+
+Use the separate Overleaf checkout under the ArtiAgent root for the C1 and C2 paper. Its directory is named after the project ID listed in `.gitignore`. Run paper Git commands inside that directory and keep its files out of the parent ArtiAgent repository.
+
+## Development and generation
+
 For development, keep native Blender execution in modeling, geometry-aware synthesis in synthesis (C1), and verification and refinement in verification (C2). Keep checks independent of edits. Put proposals, comparison and revision tools in verification/refinement. Session permissions, frozen inputs, dispatch and audit belong to generation. Run `python -m unittest discover -s test -v` after changes. Report skipped external checks.
 
 For object generation, conversion, repair and benchmarks default to restricted generation. Read skills/modeling.md. For physical designs also read skills/mechanism_design.md, skills/fabrication.md and skills/refinement.md. Consult the four skills/references guides on demand through manual(reference=...) in fabrication sessions. Use only assigned tools and design fields. Never author helper programs, replacement checkers or exporters. Do not inspect unrelated outputs, install dependencies, relax checks or edit frozen inputs. Report missing operations, failures and unknowns.

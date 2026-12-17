@@ -1,12 +1,16 @@
 """A narrow host API. Keep the host filesystem inaccessible to the generator."""
 
-import fcntl
+import errno
 import json
 import math
+import os
 import re
 import shutil
+import stat
 import tempfile
 import threading
+import time
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -58,15 +62,30 @@ def fingerprint(root, files):
     )
 
 
+def _frozen_files(root):
+    """Check each directory before descending, including Windows junctions."""
+    pending = [root]
+    while pending:
+        path = pending.pop()
+        info = path.lstat()
+        if (
+            stat.S_ISLNK(info.st_mode)
+            or (os.name == "nt" and info.st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT)
+            or (stat.S_ISREG(info.st_mode) and info.st_nlink > 1)
+        ):
+            raise ValueError("Symlinks, junctions and hard links not allowed in frozen files")
+        if stat.S_ISDIR(info.st_mode):
+            pending.extend(path.iterdir())
+        elif stat.S_ISREG(info.st_mode):
+            yield path
+
+
 def tree(root):
-    paths = list(root.rglob("*"))
-    if any(p.is_symlink() for p in paths):
-        raise ValueError("Symlinks not allowed in frozen inputs")
-    return fingerprint(root, [p for p in paths if p.is_file()])
+    return fingerprint(root, _frozen_files(root))
 
 
 def code():
-    files = [ROOT / "main.py"]
+    files = list(_frozen_files(ROOT / "main.py"))
     for folder in (
         "generation",
         "modeling",
@@ -75,13 +94,8 @@ def code():
         "skills",
     ):
         base = ROOT / folder
-        if base.is_symlink():
-            raise ValueError("Symlinks not allowed in frozen code directories")
-        for p in base.rglob("*"):
-            if folder == "skills" and p.is_symlink():
-                raise ValueError("Symlinks not allowed in frozen guides")
-            if p.suffix in (".py", ".html", ".md", ".cpp") and p.is_file():
-                files.append(p)
+        if os.path.lexists(base):
+            files.extend(p for p in _frozen_files(base) if p.suffix in (".py", ".html", ".md", ".cpp"))
     return fingerprint(ROOT, files)
 
 
@@ -302,7 +316,7 @@ def audit(root):
     previous = None
     file = root / "audit.jsonl"
     if file.exists():
-        with file.open() as f:
+        with file.open(encoding="utf-8") as f:
             for line in f:
                 event = json.loads(line)
                 token = event.pop("hash")
@@ -338,7 +352,7 @@ def store_design(w, design, plan):
     if "joint_stages" in plan:
         from verification.dof import validate_stages
         validate_stages(plan, read(w / "source.json"))
-    (w / "design.py").write_text(design)
+    (w / "design.py").write_text(design, encoding="utf-8", newline="\n")
     save(w / "plan.json", plan)
 
 
@@ -363,7 +377,7 @@ def design_of(w, c):
     editable = {k: v for k, v in plan.items() if k in EDITABLE}
     if check_plan(editable, c) != plan:
         raise ValueError("Candidate changed a locked field")
-    design = (w / "design.py").read_text()
+    design = (w / "design.py").read_text(encoding="utf-8")
     return design, editable
 
 
@@ -930,9 +944,38 @@ def dispatch(root, mode, op, data):
     raise ValueError("Unsupported generation action")
 
 
-def call(root, anchor, op, data):
-    with LOCK, (root / ".lock").open("a") as lock:
+@contextmanager
+def _session_lock(root):
+    """Serialize host calls and audit updates across threads and processes."""
+    with LOCK, (root / ".lock").open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+
+            # Windows permits locking a byte beyond EOF. Always use offset zero,
+            # even for an existing lock file. LK_LOCK itself gives up after 10s.
+            lock.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError as exc:
+                    if exc.errno != errno.EACCES:
+                        raise
+                    time.sleep(0.05)
+            try:
+                yield
+            finally:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            return
+
+        import fcntl
+
         fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def call(root, anchor, op, data):
+    with _session_lock(root):
         previous = audit(root)
         event = dict(
             previous=previous,
@@ -969,7 +1012,7 @@ def call(root, anchor, op, data):
             raise
         finally:
             token = key(event)
-            with (root / "audit.jsonl").open("a") as f:
+            with (root / "audit.jsonl").open("a", encoding="utf-8", newline="\n") as f:
                 f.write(json.dumps(dict(event, hash=token), allow_nan=False) + "\n")
         return dict(audit_head=token, result=result)
 

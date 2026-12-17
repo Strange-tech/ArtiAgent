@@ -33,7 +33,6 @@ def inspect():
         http.server.HTTPServer(("127.0.0.1", 0), Capture) as server,
     ):
         server.tools = None
-        threading.Thread(target=server.serve_forever, daemon=True).start()
         cmd = command(Path(temp), "offline", temp, "Offline tool inspection")
         provider = (
             'model_providers.localtest={name="Local",base_url="http://127.0.0.1:%d/v1",wire_api="responses",requires_openai_auth=false,supports_websockets=false}'
@@ -56,16 +55,27 @@ def inspect():
             HTTPS_PROXY="http://127.0.0.1:1",
             HTTP_PROXY="http://127.0.0.1:1",
         )
-        result = subprocess.run(
-            cmd,
-            cwd=temp,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        server.shutdown()
+        if os.name == "nt":
+            # Windows needs its system directory for Winsock. Keep all client
+            # state, including roaming and local profiles, in this test only.
+            env.update({key: os.environ[key] for key in
+                        ("SystemRoot", "WINDIR", "SystemDrive", "PATHEXT", "COMSPEC")
+                        if key in os.environ})
+            env.update(USERPROFILE=temp, LOCALAPPDATA=temp, APPDATA=temp, TEMP=temp, TMP=temp)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            result = subprocess.run(
+                cmd,
+                cwd=temp,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=60,
+            )
+        finally:
+            server.shutdown()
         if server.tools is None:
             raise RuntimeError("No local schema received. " + result.stderr[-400:])
         names = []

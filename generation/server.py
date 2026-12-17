@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from .session import call
+from .progress import record_stages
 from .typed_tools import TYPED_TOOLS, register
 
 
@@ -67,7 +68,8 @@ def serve(root, anchor):
         simulate. Prefer the named typed tools for C1 queries. Use query with domain
         source or build and op help for other queries. Pass {} when empty.
         Only verify rebuilds from frozen inputs."""
-        response = call(root, anchor, action, arguments)
+        with record_stages(root):
+            response = call(root, anchor, action, arguments)
         result = response["result"]
         images = []
         if action in ("query", "author", "visual_pair") and result.get("image"):

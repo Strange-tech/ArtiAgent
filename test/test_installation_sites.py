@@ -6,7 +6,7 @@ import unittest
 import manifold3d as md
 import numpy as np
 
-from synthesis.installation_sites import find_sites
+from synthesis.installation_sites import _guide_centres, find_sites
 from synthesis.local_geometry import Neighborhood
 
 
@@ -92,6 +92,29 @@ class InstallationSites(unittest.TestCase):
         ev = screen(data)["sites"][0]["evidence"]
         self.assertEqual(ev["open_ends"], ["-z"])
         self.assertEqual(ev["blocked_by"], {"+z": ["c"]})
+
+    def test_disjoint_guide_sections_do_not_seed_a_phantom_centre(self):
+        stock = dict(
+            a=block([-10, -2, -3], [-8, 2, 3]),
+            b=block([8, -2, -3], [10, 2, 3]),
+        )
+        window = block([-12, -5, -4], [12, 5, 4])
+        with np.errstate(over="raise", invalid="raise"):
+            self.assertEqual(list(_guide_centres(stock, window, 0, 1)), [])
+
+    def test_empty_first_offset_still_allows_a_later_guide_patch(self):
+        stock = dict(
+            a=block([8, -2, -3], [10, 2, 3]),
+            b=block([14, -2, -3], [16, 2, 3]),
+        )
+        window = block([5, -5, -4], [19, 5, 4])
+        with np.errstate(over="raise", invalid="raise"):
+            centres = list(_guide_centres(stock, window, 0, 1))
+        # The first dilation is disjoint, the second just touches.
+        # Only the last dilation overlaps in a patch centred at (12, 0).
+        self.assertTrue(centres)
+        np.testing.assert_allclose(centres[0], [12, 0])
+        self.assertTrue(all(10 <= x <= 14 and -4 <= y <= 4 for x, y in centres))
 
     def test_offset_guide_and_world_frame(self):
         data = fixture("prismatic")

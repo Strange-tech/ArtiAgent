@@ -35,7 +35,9 @@ class JointBuilders(unittest.TestCase):
 
     def test_catalog_shapes_roundtrip_into_separate_connected_stl_solids(self):
         self.assertEqual(len(FAMILIES), 21 + 3)
-        taxonomy = (Path(__file__).parents[1] / "skills/references/joint_taxonomy.md").read_text()
+        taxonomy = (Path(__file__).parents[1] / "skills/references/joint_taxonomy.md").read_text(
+            encoding="utf-8"
+        )
         for family, entry in FAMILIES.items():
             with self.subTest(family=family):
                 self.assertIn(f"`{family}`", taxonomy)

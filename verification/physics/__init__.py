@@ -1,5 +1,6 @@
 """Separate optional dynamics evidence from geometric acceptance."""
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -14,11 +15,22 @@ def physical_evidence():
     )
 
 
+def mujoco_python(*, available_only=False):
+    """Prefer the configured worker, then a sibling environment, then this Python."""
+    configured = os.getenv("ARTIAGENT_MUJOCO_PYTHON")
+    if configured:
+        return configured
+    executable = "python.exe" if sys.platform == "win32" else "bin/python"
+    sibling = Path(sys.prefix).parent / "mujoco" / executable
+    if sibling.is_file():
+        return str(sibling)
+    if available_only and importlib.util.find_spec("mujoco") is None:
+        return None
+    return sys.executable
+
+
 def trial(spec):
-    sibling = Path(sys.executable).resolve().parents[2] / "mujoco/bin/python"
-    python = os.environ.get(
-        "ARTIAGENT_MUJOCO_PYTHON", str(sibling) if sibling.is_file() else sys.executable
-    )
+    python = mujoco_python()
     proc = subprocess.run(
         [python, "-I", str(Path(__file__).with_name("trial.py"))],
         input=json.dumps(spec, allow_nan=False),

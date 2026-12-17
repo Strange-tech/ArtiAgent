@@ -8,17 +8,22 @@ from pathlib import Path
 
 
 def payload(value):
-    return json.loads(sys.stdin.read() if value == "-" else value)
+    if value == "-":
+        # Let JSON decode piped bytes as UTF-8, independent of the Windows locale.
+        value = getattr(sys.stdin, "buffer", sys.stdin).read()
+    return json.loads(value)
 
 
 def emit(obj):
-    print(json.dumps(obj, ensure_ascii=False, allow_nan=False))
+    # JSON escapes keep redirected output lossless on legacy Windows code pages.
+    encoding = getattr(sys.stdout, "encoding", None)
+    print(json.dumps(obj, ensure_ascii=encoding not in (None, "utf-8", "utf8"), allow_nan=False))
 
 
 def summarize(report, verified):
     from verification.external import drive_readout
     from verification.manufacturing.fidelity import brief
-    from verification.manufacturing.route import report_view
+    from verification.manufacturing.route import PRINT_SCREENS, report_view
     from verification.validation import blockers
 
     view = report_view(report)
@@ -52,6 +57,14 @@ def summarize(report, verified):
         joint_protocols=report.get("joint_protocols"),
         snap_contact=report.get("snap_contact"),
         fabrication_route=report.get("fabrication_route", {"status":"unknown", "reason":"Incomplete build"}),
+        print_review=dict(
+            poses=report.get("orientation_comparison", {}),
+            plates=[{k: c[k] for k in ("plate", "status", "support_used", "diagnostics", "warnings",
+                                        "error", "reason") if k in c}
+                    for c in report["checks"] if c["stage"] == "slice"],
+            findings=[c for c in report["checks"] if c["stage"] in PRINT_SCREENS
+                      and c["status"] not in ("pass", "not_applicable")],
+        ),
         scope="Declared automatic checks only. Review unknowns and physical tests separately.",
         cache=report.get("cache"),
         missing=report.get("missing_parts", []),
@@ -65,6 +78,11 @@ def summarize(report, verified):
                     "stage",
                     "part",
                     "parts",
+                    "plate",
+                    "floating_parts",
+                    "member_min_z_mm",
+                    "support_used",
+                    "next_action",
                     "joint",
                     "mechanism",
                     "driver",
@@ -104,6 +122,14 @@ def calculate(op, data):
 
 
 def run(args):
+    if args.command == "export-results":
+        from generation.artifacts import export_results
+
+        directory = args.run.resolve()
+        result = json.loads((directory / "result.json").read_bytes())
+        exported = export_results(directory / "session", result.get("evidence", {}), progress=True)
+        emit(exported)
+        return 2 if exported["errors"] else 0
     if args.command == "slice-fidelity":
         from verification.manufacturing.fidelity import scan_build
         result = scan_build(args.build, inputs=args.inputs)
@@ -209,7 +235,7 @@ def run(args):
 
         paths = []
         for filename in args.replay:
-            path = json.loads(filename.read_text())["path"]
+            path = json.loads(filename.read_bytes())["path"]
             if any(len(p) != 4 for p in path):
                 raise ValueError("Replay vertices must be [degrees, dx, dy, dz] in mm")
             paths.append(path)
@@ -302,7 +328,7 @@ def run(args):
                 init(
                     root,
                     args.source,
-                    json.loads(args.contract.read_text()) if args.contract else None,
+                    json.loads(args.contract.read_bytes()) if args.contract else None,
                 )
             )
         elif args.command == "review":
@@ -318,7 +344,13 @@ def run(args):
         else:
             from generation.launch import launch
 
-            result = launch(root, args.anchor, args.prompt, args.image, acceptance=args.acceptance)
+            result = launch(root, args.anchor, args.prompt, args.image,
+                            acceptance=args.acceptance, progress=args.progress)
+            evidence = result.get("evidence", {})
+            if evidence.get("mode") == "fabrication":
+                from generation.artifacts import export_results
+
+                result["exports"] = export_results(root, evidence, progress=args.progress)
             emit(result)
             return result["exit_code"]
         return 0
@@ -345,7 +377,7 @@ def run(args):
                 work=str(work),
                 source=str(path.resolve()),
                 joints=[j["name"] for j in meta["joints"]],
-                source_quality=json.loads((work / "source_quality.json").read_text()),
+                source_quality=json.loads((work / "source_quality.json").read_bytes()),
             )
         )
         return 0
@@ -355,8 +387,8 @@ def run(args):
         emit(
             build(
                 args.out.resolve(),
-                args.model.read_text(),
-                json.loads(args.spec.read_text()),
+                args.model.read_text(encoding="utf-8-sig"),
+                json.loads(args.spec.read_bytes()),
                 "bpy",
             )
         )
@@ -405,7 +437,7 @@ def run(args):
                 emit(dict(index=index, error=str(exc)))
         return int(bool(failures))
     if args.command == "status":
-        report = json.loads((w / "report.json").read_text())
+        report = json.loads((w / "report.json").read_bytes())
         summary = summarize(report, False)
         summary["automatic_checks"] = "historical_only"
         emit(summary)
@@ -424,6 +456,8 @@ def run(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+    a = sub.add_parser("export-results", help="Export a saved experiment locally without starting Codex")
+    a.add_argument("run", type=Path, help="Experiment directory containing result.json and session/")
     a = sub.add_parser("slice-fidelity", help="Replay local cut and deposited-path checks without rebuilding")
     a.add_argument("build", type=Path)
     a.add_argument("--inputs", type=Path, help="Frozen original STL directory if the build was moved")
@@ -634,6 +668,8 @@ def main(argv=None):
             a.add_argument("action")
             a.add_argument("json", nargs="?", default="{}")
         if name == "generate":
+            a.add_argument("--progress", action="store_true",
+                           help="Show live agent updates, tool calls and build stages on stderr")
             a.add_argument("--acceptance", choices=("fabrication", "joint-function"),
                            help="Physical sessions default to joint-function. Use fabrication for strict checks.")
             a.add_argument("prompt")

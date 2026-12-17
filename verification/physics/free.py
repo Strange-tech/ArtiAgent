@@ -3,7 +3,6 @@
 import json
 import os
 import subprocess
-import sys
 from itertools import combinations
 from pathlib import Path
 
@@ -19,8 +18,30 @@ from ..inventory import _body_parts
 from ..material import material_components
 from ..solids import SurfaceDistances, overlap, solid
 from ..solids import unit as direction
+from . import mujoco_python
 from .cycles import monitor_specs
 from .material_profile import DEFAULT_DENSITY_KG_M3, DEFAULT_FRICTION
+
+
+def _edge_probes(mesh, pitch_mm):
+    """Cover exposed ridges such as a slot lip between its STL vertices.
+
+    Area sampling almost never lands on an edge. A narrow contact against
+    a tilted shaft can therefore be invisible along an entire straight lip.
+    Subdivide convex creases, excluding coplanar triangulation diagonals.
+    """
+    ridges = mesh.face_adjacency_convex & (mesh.face_adjacency_angles >= np.pi / 6)
+    start, end = mesh.vertices[mesh.face_adjacency_edges[ridges]].transpose(1, 0, 2)
+    delta = end - start
+    spans = np.ceil(np.linalg.norm(delta, axis=1) / pitch_mm)
+    if not np.isfinite(spans).all() or spans.sum() > 2_000_000:
+        raise ValueError("Mesh exceeds the contact edge sampling budget")
+    counts = np.maximum(0, spans.astype(np.int64) - 1)
+    edges = np.repeat(np.arange(len(counts)), counts)
+    last = np.cumsum(counts)
+    # Vertices are already included. Generate only the interior points.
+    position = np.arange(len(edges)) + 1 - (last - counts)[edges]
+    return start[edges] + delta[edges] * (position / spans[edges])[:, None]
 
 
 def describe(meshes, plan, source, fine=False, *, fixed_release=False):
@@ -111,6 +132,7 @@ def describe(meshes, plan, source, fine=False, *, fixed_release=False):
     if not targets and not passive:
         raise ValueError("No movable joints")
     bodies, samples, solids = {}, {}, {}
+    edge_pitch = 0.1 if fine else 0.2
     # Effective bulk density is uncertain. Use a documented solid PLA reference.
     material = plan.get("_snap_material", {})
     density = material.get("density_kg_m3", DEFAULT_DENSITY_KG_M3)
@@ -126,7 +148,8 @@ def describe(meshes, plan, source, fine=False, *, fixed_release=False):
         random = trimesh.sample.sample_surface(
             mesh, 6500 if fine else 2500, seed=710 + index
         )[0]
-        points = np.vstack((mesh.vertices, random))
+        edges = _edge_probes(mesh, edge_pitch)
+        points = np.vstack((mesh.vertices, random, edges))
         samples[f"v{index}"] = mesh.vertices - com
         samples[f"f{index}"] = mesh.faces
         samples[f"p{index}"] = points - com
@@ -135,6 +158,7 @@ def describe(meshes, plan, source, fine=False, *, fixed_release=False):
             mass_kg=float(mesh.volume * 1e-9 * density),
             inertia=inertia.tolist(),
             samples=len(points),
+            edge_samples=len(edges),
             radius_mm=float(np.linalg.norm(mesh.vertices - com, axis=1).max()),
         )
     for target in targets:
@@ -160,6 +184,7 @@ def describe(meshes, plan, source, fine=False, *, fixed_release=False):
         gravity_m_s2=[0, 0, -9.81],
         dt_s=dt,
         min_initial_gap_mm=min(gaps),
+        edge_pitch_mm=edge_pitch,
         fine=fine,
     )
     if material:
@@ -203,13 +228,13 @@ def run_worker(out, spec, samples, timeout_s):
     out.mkdir(parents=True, exist_ok=False)
     save(out / "inputs.json", spec)
     np.savez(out / "mesh_samples.npz", **samples)
-    sibling = Path(sys.executable).resolve().parents[2] / "mujoco/bin/python"
-    python = os.getenv("ARTIAGENT_MUJOCO_PYTHON") or (
-        str(sibling) if sibling.is_file() else sys.executable
-    )
+    python = mujoco_python()
     try:
         run = subprocess.run(
             [python, "-I", str(Path(__file__).with_name("free_trial.py")), str(out)],
+            # The stdio MCP server owns its input pipe. A Windows worker that
+            # inherits a pending read can block during Python initialization.
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=timeout_s,

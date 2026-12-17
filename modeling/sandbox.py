@@ -86,8 +86,14 @@ def policy(root, binary):
 """
 
 
+def supported():
+    return sys.platform == "win32" or (
+        sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").is_file()
+    )
+
+
 def isolated(root, timeout=180, *, events=None):
-    if sys.platform != "darwin" or not Path("/usr/bin/sandbox-exec").is_file():
+    if not supported():
         raise RuntimeError(
             "No supported native sandbox. Refusing unconfined execution."
         )
@@ -98,9 +104,6 @@ def isolated(root, timeout=180, *, events=None):
     result = root / "result.stl"
     result.touch(exist_ok=False)
     cmd = [
-        "/usr/bin/sandbox-exec",
-        "-p",
-        policy(root, binary),
         binary,
         "-b",
         "--factory-startup",
@@ -122,16 +125,28 @@ def isolated(root, timeout=180, *, events=None):
         OPENBLAS_NUM_THREADS="1",
     )
     with tempfile.TemporaryFile() as log:
-        proc = subprocess.run(
-            cmd,
-            cwd=root,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            close_fds=True,
-            timeout=timeout,
-        )
+        if sys.platform == "win32":
+            from ._windows import run
+
+            try:
+                returncode = run(cmd, root, log, timeout, MAX_BYTES)
+            except (OSError, subprocess.CalledProcessError) as exc:
+                raise RuntimeError(
+                    "Windows Blender isolation failed. Check AppContainer support, "
+                    "NTFS temporary directory permissions and the Blender installation. "
+                    f"Refusing unconfined execution. {exc}"
+                ) from exc
+        else:
+            returncode = subprocess.run(
+                ["/usr/bin/sandbox-exec", "-p", policy(root, binary), *cmd],
+                cwd=root,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                close_fds=True,
+                timeout=timeout,
+            ).returncode
         if events is not None:
             from synthesis.boolean_trace import collect
 
@@ -139,8 +154,8 @@ def isolated(root, timeout=180, *, events=None):
         log.seek(0, 2)
         log.seek(max(0, log.tell() - 3500))
         tail = log.read().decode("utf8", "replace")
-    if proc.returncode:
-        raise RuntimeError(f"Isolated Blender exit {proc.returncode}: {tail}")
+    if returncode:
+        raise RuntimeError(f"Isolated Blender exit {returncode}: {tail}")
     return tail
 
 
@@ -170,7 +185,7 @@ def triangles(path):
 
 
 def run_part(code, name, assets, target, *, draft=False):
-    """Compile the candidate only inside Seatbelt. Admit sanitized triangles."""
+    """Compile the candidate only inside OS isolation. Admit sanitized triangles."""
     if not isinstance(name, str) or not IDENT.fullmatch(name):
         raise ValueError("Invalid part name")
     inspect_design(code)
@@ -186,7 +201,7 @@ def run_part(code, name, assets, target, *, draft=False):
         shutil.copyfile(
             HERE.parent / "synthesis/_boolean_probe.py", root / "_boolean_probe.py"
         )
-        (root / "candidate.py").write_text(code)
+        (root / "candidate.py").write_text(code, encoding="utf-8", newline="\n")
         (root / "part.txt").write_text(name)
         if draft:
             (root / "draft").touch()
@@ -202,5 +217,5 @@ def run_part(code, name, assets, target, *, draft=False):
                 target.with_suffix(".booleans.json").write_text(
                     json.dumps(events, allow_nan=False, indent=2) + "\n"
                 )
-        target.with_suffix(".native.log").write_text(log)
+        target.with_suffix(".native.log").write_text(log, encoding="utf-8")
         target.write_bytes(triangles(root / "result.stl"))

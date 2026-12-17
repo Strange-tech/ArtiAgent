@@ -5,9 +5,7 @@ discretization and unknown preload make these trials screening evidence only.
 """
 
 import json
-import os
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -16,6 +14,7 @@ import trimesh
 from scipy.ndimage import distance_transform_edt
 
 from ..finite_motion.coverage import joint_data
+from . import mujoco_python
 
 
 def field(meshes, lo, shape, h):
@@ -124,10 +123,7 @@ def screen(meshes, plan, source, part, p, z, hand, operating, config, spec):
         mass_kg=float(screw.volume * c["density_kg_m3"] * 1e-9),
         inertia=(screw.moment_inertia * c["density_kg_m3"] * 1e-15).tolist(),
     )
-    sibling = Path(sys.executable).resolve().parents[2] / "mujoco/bin/python"
-    python = os.environ.get(
-        "ARTIAGENT_MUJOCO_PYTHON", str(sibling) if sibling.is_file() else sys.executable
-    )
+    python = mujoco_python()
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "fields.npz"
         np.savez(

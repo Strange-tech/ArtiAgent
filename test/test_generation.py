@@ -1,6 +1,4 @@
 import json
-import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,7 +11,7 @@ from verification.mobility import mobility
 from modeling.blender import executable
 from modeling.visualization import html
 from verification.explore import coupled, gravity, order, play
-from verification.physics import trial
+from verification.physics import mujoco_python, trial
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples/generation"
@@ -210,15 +208,7 @@ class Research(unittest.TestCase):
             )
 
     def test_contact_trial(self):
-        import importlib.util
-
-        if not (
-            os.getenv("ARTIAGENT_MUJOCO_PYTHON")
-            or (
-                Path(sys.executable).resolve().parents[2] / "mujoco/bin/python"
-            ).exists()
-            or importlib.util.find_spec("mujoco")
-        ):
+        if not mujoco_python(available_only=True):
             self.skipTest("Optional MuJoCo unavailable")
         r = trial(json.loads((ROOT / "examples/fabrication/contact.json").read_text()))
         self.assertTrue(r["contacts"])

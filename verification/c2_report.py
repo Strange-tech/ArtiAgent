@@ -262,4 +262,4 @@ def report(out):
         "```",
         "",
     ]
-    (out / "README.md").write_text("\n".join(text))
+    (out / "README.md").write_text("\n".join(text), encoding="utf-8")

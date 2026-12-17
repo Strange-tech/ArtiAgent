@@ -23,6 +23,11 @@ else:
     from .cycles import coupling_summary, cross_joint_readings, schedules
 
 
+# A 0.4 ms nominal step permits four halvings. Keep the same lower bound
+# for fine meshes and narrow gaps, which already start on a finer grid.
+MIN_SETTLING_STEP_S = 0.000025
+
+
 def vector(v):
     return " ".join(str(float(x)) for x in v)
 
@@ -170,22 +175,29 @@ def trial(spec, joint, m, surfaces, goals, *, local=None):
     gravity = m.opt.gravity.copy()
     try:
         matched = local is not None and "control_times_s" in local
-        for divisor in ((1,) if matched else (1, 2)):
-            dt = spec["dt_s"] / divisor
+        dt = spec["dt_s"]
+        while True:
             m.opt.timestep = dt
+            m.opt.gravity[:] = gravity
             row = _attempt(dict(spec, dt_s=dt), joint, m, surfaces, goals, deadline, local)
-            attempts.append(dict(dt_s=dt, outcome=row["outcome"], reason=row["reason"],
-                                 termination=row["termination"], steps=row["steps"]))
-            # Retry only unresolved initialization. Never discard driven evidence.
-            if (row["drive_started"] or row["termination"] is None or
-                    row["termination"]["kind"] not in ("displacement", "penetration")
+            attempts.append(dict(dt_s=dt, **{k: row[k] for k in (
+                "phase", "drive_started", "outcome", "reason", "termination", "steps",
+                "numerical_guard_mm", "peak_penetration_mm", "peak_contact", "contact_time_s",
+            )}))
+            # Only restart unresolved initialization, on the same shared clock.
+            # A matched control must use the driven trial's exact grid.
+            if (matched or row["drive_started"] or row["phase"] != "settling"
+                    or not row["termination"]
+                    or row["termination"]["kind"] not in ("displacement", "penetration")
+                    or dt / 2 < MIN_SETTLING_STEP_S
                     or (deadline is not None and time.monotonic() >= deadline)):
                 break
+            dt /= 2
     finally:
         m.opt.timestep = original
         m.opt.gravity[:] = gravity
     row["integration"] = dict(attempts=attempts, wall_s=time.monotonic()-start,
-                              timeout_s=timeout, dt_s=dt)
+                              timeout_s=timeout, nominal_dt_s=spec["dt_s"], dt_s=dt)
     return row
 
 
@@ -279,6 +291,7 @@ def _attempt(spec, joint, m, surfaces, goals, deadline, local=None):
     touches = {a + "/" + b: 0 for a, b in pairs}
     active_steps = 0
     peak_pair = None
+    settling_depth, settling_pair = 0., None
     longest_free_s = 0.0
     last_contact_t = 0.0
     step, last_pose = 0, None
@@ -338,6 +351,8 @@ def _attempt(spec, joint, m, surfaces, goals, deadline, local=None):
                 add_contact(
                     m, d, geoms[a], geoms[b], row, spec["friction"], timeconst
                 )
+        if not drive_started and not control_steps:
+            settling_depth, settling_pair = penetration, peak_pair
         # Measure actual resolved motion before crediting the first drive.
         if any(ch in key.split("/") for key in contact_now):
             last_contact_t = t
@@ -494,6 +509,8 @@ def _attempt(spec, joint, m, surfaces, goals, deadline, local=None):
         peak_tilt_deg=tilt,
         peak_penetration_mm=penetration,
         peak_contact=peak_pair,
+        settling_peak_penetration_mm=None if control_steps else settling_depth,
+        settling_peak_contact=settling_pair,
         driven_contact_steps=active_steps,
         longest_free_s=longest_free_s,
         numerical_guard_mm=depth_limit,

@@ -51,7 +51,12 @@ function create(r){
   for(const T of transforms)for(let mask=0;mask<8;mask++)envelope.push(mv(T,l.map((v,i)=>mask&(1<<i)?h[i]:v)));
  }
  if(w){if(exceeds&&w.cross!=null){const n=w.near;const line='首次观测越限在第 '+Math.ceil(w.cross)+' 段'+(n?'。邻近件 '+n.parts.join(' / ')+'，间隙 '+n.gap_mm.toFixed(3)+' mm':'');element('p',a,line,'muted')}
- element('p',a,'原路径 '+w.original+' 段，复核后展示 '+w.steps+' 段','muted');element('p',a,(w.connector?'独立件 '+w.connector:'连接件按原分组运动')+' · 种子 '+w.seed,'muted');element('a',a,'查看路径与复核记录').href=w.file}
+ element('p',a,'原路径 '+w.original+' 段，复核后展示 '+w.steps+' 段','muted');element('p',a,(w.connector?'独立件 '+w.connector:'连接件按原分组运动')+' · 种子 '+w.seed,'muted');
+ const link=element('a',a,w.record?'下载路径与复核记录':'查看路径与复核记录');
+ if(w.record){
+   link.download=w.file;
+   link.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(w.record,null,2));
+ }else link.href=w.file}
  element('p',a,'几何 '+state[r.geometry]+'　规定扫掠 '+state[r.motion]+'　行程边界 '+state[r.range_status]+'　装配 '+state[r.assembly],'muted');
  if(r.range_reason)element('p',a,r.range_reason,'muted');
  let drag=null;box.onpointerdown=e=>{drag=[e.clientX,e.clientY];box.setPointerCapture(e.pointerId)};box.onpointerup=box.onpointercancel=()=>drag=null;

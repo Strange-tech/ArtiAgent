@@ -1,6 +1,7 @@
 """Native bpy is the single authoring language for virtual links and physical parts."""
 
 import os
+import re
 import shutil
 import subprocess
 from itertools import combinations
@@ -12,18 +13,25 @@ from .visualization import html
 
 
 def executable():
-    binary = (
-        os.environ.get("BLENDER_BIN")
-        or shutil.which("blender")
-        or "/Applications/Blender.app/Contents/MacOS/Blender"
-    )
+    binary = os.environ.get("BLENDER_BIN") or shutil.which("blender")
+    if not binary and os.name == "nt":
+        base = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Blender Foundation"
+        installed = {
+            tuple(map(int, version[1].split("."))): path
+            for path in base.glob("Blender */blender.exe")
+            if (version := re.fullmatch(r"Blender (\d+(?:\.\d+)+)", path.parent.name))
+            and path.is_file()
+        }
+        if installed:
+            return str(installed[max(installed)].resolve())
+    binary = binary or "/Applications/Blender.app/Contents/MacOS/Blender"
     path = shutil.which(binary)
     if not path:
         raise FileNotFoundError("Blender unavailable. Set BLENDER_BIN on the host.")
     return str(Path(path).resolve())
 
 
-def _scene(root, names):
+def _scene(root, names, *, colors=()):
     # Keep executable authoring text outside the .blend file. Only validated
     # meshes cross the boundary into the trusted process.
     worker = Path(__file__).with_name("_scene.py").resolve()
@@ -39,6 +47,7 @@ def _scene(root, names):
             "--python",
             str(worker),
             "--",
+            *(["--colors", ",".join(colors)] if colors else []),
             *names,
         ],
         cwd=root,
@@ -46,13 +55,23 @@ def _scene(root, names):
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        encoding="utf-8",
         errors="replace",
         timeout=240,
     )
-    (root / "blender.log").write_text(result.stdout)
+    (root / "blender.log").write_text(result.stdout, encoding="utf-8")
     if result.returncode or not (root / "model.blend").is_file():
         raise ValueError("Blender scene export failed: " + result.stdout[-1800:])
     return (root / "blender-version.txt").read_text().strip()
+
+
+def assembly_scene(directory, meshes, colors):
+    """Write a native assembly in an isolated presentation directory."""
+    if not meshes or not all(sandbox.IDENT.fullmatch(n) for n in meshes):
+        raise ValueError("Expected named assembly parts")
+    for name, mesh in meshes.items():
+        mesh.export(directory / (name + ".stl"))
+    return _scene(directory, list(meshes), colors=colors)
 
 
 def render_part(work, out, part, *, draft=True):
@@ -63,7 +82,8 @@ def render_part(work, out, part, *, draft=True):
     from .joint_assets import extend_assets
     extend_assets(work, out, assets)
     target = out / (part + ".stl")
-    sandbox.run_part((work / "design.py").read_text(), part, assets, target, draft=draft)
+    design = (work / "design.py").read_text(encoding="utf-8-sig")
+    sandbox.run_part(design, part, assets, target, draft=draft)
     return load_volume(target)
 
 
@@ -88,7 +108,7 @@ def build(root, design, spec, backend="bpy"):
         raise ValueError("Duplicate joint")
     root = Path(root).resolve()
     root.mkdir()
-    (root / "model.py").write_text(design)
+    (root / "model.py").write_text(design, encoding="utf-8", newline="\n")
     meshes = {}
     for name in names:
         path = root / (name + ".stl")
@@ -112,7 +132,7 @@ def build(root, design, spec, backend="bpy"):
     ]
     sweeps = check_motion(meshes, owners, source, solids, SurfaceDistances())
     view = root / "assembly.html"
-    view.write_text(html(meshes, {"parts": owners}, source))
+    view.write_text(html(meshes, {"parts": owners}, source), encoding="utf-8")
     image = query(root / "prepared", {"domain": "source", "op": "render_assembly"})[
         "image"
     ]

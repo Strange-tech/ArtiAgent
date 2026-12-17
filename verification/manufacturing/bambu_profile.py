@@ -8,7 +8,10 @@ MACHINE = "Bambu Lab A1 0.4 nozzle"
 PROCESS = "0.20mm Standard @BBL A1"
 FILAMENT = "Bambu PLA Basic @BBL A1"
 BED = "Textured PEI Plate"
-DEFAULT_BIN = "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
+DEFAULT_BIN = (
+    str(Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Bambu Studio/bambu-studio.exe")
+    if os.name == "nt" else "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
+)
 
 
 def _resolve(folder, name, stack=()):
@@ -106,10 +109,11 @@ def validate_snap_a1(effective, profile):
 def resolve_a1(out: Path, *, profiles=None, snap_profile=None) -> tuple[Path, Path, Path]:
     """Write standalone machine/process/filament presets, leaving the app untouched."""
     if profiles is None:
-        executable = os.getenv("BAMBU_STUDIO_BIN") or DEFAULT_BIN
-        profiles = (
-            Path(executable).expanduser().resolve().parents[1] / "Resources/profiles"
-        )
+        executable = Path(os.getenv("BAMBU_STUDIO_BIN") or DEFAULT_BIN).expanduser().resolve()
+        if executable.suffix.lower() == ".exe":
+            profiles = executable.parent / "resources/profiles"
+        else:
+            profiles = executable.parents[1] / "Resources/profiles"
     root = Path(profiles)
     vendor = json.loads((root / "BBL.json").read_text(encoding="utf8"))
     presets = {"machine": MACHINE, "process": PROCESS, "filament": FILAMENT}

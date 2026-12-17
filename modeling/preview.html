@@ -1,24 +1,291 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ArtiAgent · Assembly</title>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArtiAgent · Mechanism preview</title>
 <style>
-body{margin:0;background:#f3f6f8;color:#19334a;font:15px system-ui}main{display:flex;flex-wrap:wrap}aside{padding:22px;flex:1;min-width:230px}canvas{width:min(70vw,100%);height:95vh;touch-action:none;cursor:grab}label{display:block;margin:12px 0}input[type=range]{width:100%;accent-color:#087977}small{color:#486174}button{padding:6px 15px} @media(max-width:750px){canvas{width:100%;height:53vh}}
+*{box-sizing:border-box}
+:root{--ink:#152e41;--muted:#51687a;--line:#dae2e7;--teal:#076b67}
+body{margin:0;color:var(--ink);background:white;font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+button,input{font:inherit;cursor:pointer;accent-color:var(--teal)}
+button{color:var(--ink);background:white;border:1px solid var(--line);border-radius:7px;padding:7px 12px;font-weight:600}
+button:hover{background:#eef4f6}button:focus-visible,input:focus-visible{outline:3px solid #099993;outline-offset:2px}
+header,.row,.part,.toolbar{display:flex;align-items:center;gap:10px}
+header{height:60px;border-bottom:1px solid var(--line);padding:0 24px}
+header strong{font-size:18px;letter-spacing:-.6px}
+header span{color:var(--muted);border-left:1px solid var(--line);margin-left:6px;padding-left:16px}
+main{display:grid;grid-template-columns:1fr 340px;height:calc(100vh - 60px);height:calc(100dvh - 60px)}
+.viewer{position:relative;min-width:0;min-height:0;background:radial-gradient(#c4d1da74 .7px,transparent .9px) 50% 50%/20px 20px,linear-gradient(165deg,#f9fbfc,#ebf1f4)}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.toolbar{position:absolute;bottom:16px;left:20px;right:20px;gap:5px}
+.toolbar button{min-width:36px;box-shadow:0 1px 3px #1e3d5710}
+.toolbar span{margin-right:auto;font-size:13px;color:var(--muted)}
+aside{overflow:auto;padding:24px;border-left:1px solid var(--line)}
+h1{font-size:26px;line-height:1.2;letter-spacing:-.7px;margin:8px 0}
+h2{font-size:15px;margin:0}
+p{margin:0;color:var(--muted);font-size:13px}
+.tag{font:700 11px/1.5 "Segoe UI",system-ui;letter-spacing:1.3px;text-transform:uppercase;color:var(--teal)}
+section{border-top:1px solid var(--line);padding-top:18px;margin-top:20px}
+.row{justify-content:space-between;flex-wrap:wrap}
+label{cursor:pointer}
+.joint{display:block;margin:14px 0 4px;font-weight:600}
+.joint input{display:block;width:100%;margin:12px 0}
+output,.readout{font-variant-numeric:tabular-nums}
+output{font-size:17px;color:var(--teal)}
+.readout{font-size:13px;color:var(--muted);line-height:1.8}
+.readout b{font-weight:600;color:var(--ink)}
+.play{background:var(--teal);color:white;border:none;min-width:82px}
+.play:hover{background:#115553}
+#parts{display:grid;gap:4px;margin-top:10px}
+.part{padding:5px;border-radius:6px;overflow-wrap:anywhere}
+.part:hover{background:#f3f6f8}
+.part input{margin-left:auto;width:16px;height:16px}
+.part i{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+#count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+  header{height:52px;padding:0 14px}header span{font-size:13px;padding-left:10px}
+  main{display:block;height:auto}.viewer{height:50vh;height:50dvh;min-height:260px}
+  aside{overflow:visible;border:none;padding:18px}.toolbar{left:12px;right:12px;bottom:10px}
+  .toolbar span{max-width:42%;font-size:12px}section{margin-top:14px;padding-top:12px}
+}
 </style>
-<main><canvas></canvas><aside><h2>Assembly</h2><small>Prescribed motion only · Drag to orbit · Scroll to zoom</small><section></section><button>Reset</button><h3>Visible parts</h3><div></div></aside></main>
+<header>
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#076b67" stroke-width="3" aria-hidden="true">
+    <path d="M2 24h24M2 4h24M6 4l16 20M22 4L6 24"/><circle cx="14" cy="14" r="3" fill="white"/>
+  </svg>
+  <strong>ArtiAgent</strong><span>Mechanism preview</span>
+</header>
+<main>
+  <div class="viewer">
+    <canvas aria-label="3D assembly"></canvas>
+    <div class="toolbar">
+      <span>Drag to orbit · Scroll to zoom</span>
+      <button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button>
+      <button id="reset">Reset</button>
+    </div>
+  </div>
+  <aside>
+    <div class="tag">C1 · Prescribed motion</div>
+    <h1>Assembly</h1>
+    <p>Motion follows the specified joint coordinates. See the C2 simulation for contact dynamics.</p>
+    <div id="controls"></div>
+    <section>
+      <div class="row"><h2>Visible parts</h2><span id="count"></span></div>
+      <div id="parts"></div>
+    </section>
+  </aside>
+</main>
+<script type="application/json" id="scene">__DATA__</script>
 <script>
-const scene=__DATA__,canvas=document.querySelector('canvas'),gl=canvas.getContext('webgl',{antialias:true}),q=new Map();
-if(!gl){document.querySelector('aside').textContent='WebGL required';throw Error('WebGL unavailable')}
-const program=gl.createProgram();
-function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s)}
-shader(gl.VERTEX_SHADER,'attribute vec3 p,n;uniform mat3 R;uniform vec3 t,scale;varying float light;void main(){gl_Position=vec4((R*p+t)*scale,1.);light=.42+.56*max(dot(R*n,normalize(vec3(-.4,.8,.6))),0.);}');
-shader(gl.FRAGMENT_SHADER,'precision mediump float;varying float light;uniform vec3 color;void main(){gl_FragColor=vec4(color*light,1.);}');
-gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.clearColor(.95,.966,.977,1);
-const add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,k)=>a.map(x=>x*k),sub=(a,b)=>add(a,mul(b,-1)),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>a.map((_,i)=>a[(i+1)%3]*b[(i+2)%3]-a[(i+2)%3]*b[(i+1)%3]),rot=(p,a,t)=>add(add(mul(p,Math.cos(t)),mul(cross(a,p),Math.sin(t))),mul(a,dot(a,p)*(1-Math.cos(t)))),U=k=>gl.getUniformLocation(program,k);
-function control(parent,type){let l=document.createElement('label'),e=document.createElement('input'),s=document.createElement('span');e.type=type;document.querySelector(parent).append(l);l.append(e,s);return [e,s]}
-for(let j of scene.joints.filter(j=>j.type!='fixed')){let [e,s]=control('section','range');e.min=j.limits[0];e.max=j.limits[1];e.step='any';e.value=0;q.set(j.name,e);e.update=()=>s.textContent=j.name+'   '+(j.type=='prismatic'?Number(e.value).toFixed(2)+' mm':(e.value*180/Math.PI).toFixed(1)+'°');e.update();e.oninput=()=>{e.update();draw()}}
-for(let p of scene.parts){let [e,s]=control('div','checkbox');s.textContent=p.name;e.checked=true;e.onchange=draw;p.show=e;let b=Uint8Array.from(atob(p.data),x=>x.charCodeAt(0));p.count=b.length/24;p.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);gl.bufferData(gl.ARRAY_BUFFER,b,gl.STATIC_DRAW)}
-let yaw=-.45,pitch=-1.22,zoom=1;
-function world(p,chain){for(let j of [...chain].reverse()){if(j.type=='fixed')continue;let v=Number(q.get(j.name).value),a=j.axis,o=j.origin_mm;p=j.type=='prismatic'?add(p,mul(a,v)):add(o,rot(sub(p,o),a,v))}return rot(rot(sub(p,scene.center),[0,0,1],yaw),[1,0,0],pitch)}
-function draw(){canvas.width=Math.max(1,canvas.clientWidth*devicePixelRatio);canvas.height=Math.max(1,canvas.clientHeight*devicePixelRatio);gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let r=scene.radius,k=zoom*Math.min(canvas.width,canvas.height)/r;gl.uniform3fv(U('scale'),[k/canvas.width,k/canvas.height,-.05/r]);
-scene.parts.forEach((p,i)=>{if(!p.show.checked)return;let f=x=>world(x,p.chain),t=f([0,0,0]);gl.uniform3fv(U('t'),t);gl.uniformMatrix3fv(U('R'),false,[[1,0,0],[0,1,0],[0,0,1]].flatMap(x=>sub(f(x),t)));gl.uniform3fv(U('color'),[[.46,.65,.76],[.12,.68,.63],[.96,.65,.34],[.73,.77,.84]][i%4]);gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);['p','n'].forEach((name,j)=>{let a=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,24,j*12)});gl.drawArrays(gl.TRIANGLES,0,p.count)})}
-canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw+=e.movementX*.01;pitch+=e.movementY*.01;draw()}};canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.1,Math.min(12,zoom*Math.exp(-.001*e.deltaY)));draw()};document.querySelector('button').onclick=()=>{yaw=-.45;pitch=-1.22;zoom=1;for(let e of q.values()){e.value=0;e.update()}for(let p of scene.parts)p.show.checked=true;draw()};window.onresize=draw;draw();
+'use strict';
+const $ = id => document.getElementById(id);
+const scene = JSON.parse($('scene').textContent);
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl', {antialias: true});
+if (!gl) {
+  document.querySelector('aside').textContent = 'WebGL is required for this offline 3D preview.';
+  throw Error('WebGL unavailable');
+}
+
+const program = gl.createProgram();
+function shader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+  gl.attachShader(program, s);
+}
+shader(gl.VERTEX_SHADER, 'attribute vec3 p,n;uniform mat3 R;uniform vec3 t,scale;varying vec3 normal;void main(){gl_Position=vec4((R*p+t)*scale,1.);normal=R*n;}');
+shader(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 normal;uniform vec3 color;void main(){vec3 n=normalize(normal);float d=max(dot(n,normalize(vec3(-.48,.74,.62))),0.);float s=pow(max(dot(n,normalize(vec3(-.32,.55,1.))),0.),22.);gl_FragColor=vec4(color*(.56+.46*d)+.12*s,1.);}');
+gl.linkProgram(program);
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);
+gl.enable(gl.DEPTH_TEST);
+const U = k => gl.getUniformLocation(program, k);
+const add = (a,b) => a.map((x,i) => x+b[i]);
+const mul = (a,k) => a.map(x => x*k);
+const sub = (a,b) => add(a,mul(b,-1));
+const dot = (a,b) => a.reduce((s,x,i) => s+x*b[i],0);
+const cross = (a,b) => a.map((_,i) => a[(i+1)%3]*b[(i+2)%3] - a[(i+2)%3]*b[(i+1)%3]);
+const rot = (p,a,t) => add(add(mul(p,Math.cos(t)),mul(cross(a,p),Math.sin(t))),mul(a,dot(a,p)*(1-Math.cos(t))));
+const joints = new Map(scene.joints.map(j => [j.name,j]));
+const q = new Map();
+const controls = [];
+const followers = new Set(scene.mechanisms.flatMap(g => g.followers));
+const drivers = new Map(scene.mechanisms.map(g => [g.driver,g]));
+const displayName = s => s.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
+const format = (name,value) => joints.get(name).type === 'prismatic' ?
+  value.toFixed(2)+' mm' : (value*180/Math.PI).toFixed(1)+'°';
+if (scene.mechanisms.length === 1) {
+  document.querySelector('h1').textContent = displayName(scene.mechanisms[0].name);
+}
+
+function element(parent,tag,css='',text='') {
+  const node=document.createElement(tag);
+  node.className=css;
+  node.textContent=text;
+  parent.append(node);
+  return node;
+}
+
+// Interpolate all dependent coordinates on the same prescribed sweep segment.
+function follow(group, value) {
+  const rows=group.waypoints, driver=group.driver;
+  let i=1;
+  while (i < rows.length-1 && rows[i][driver] < value) i++;
+  const a=rows[i-1], b=rows[i];
+  const t=(value-a[driver])/(b[driver]-a[driver]);
+  for (const name of group.followers) q.set(name, a[name]*(1-t)+b[name]*t);
+}
+
+let active=null, lastTime=0, pendingFrame;
+function play(control) {
+  cancelAnimationFrame(pendingFrame);
+  if (active) active.button.textContent='▶ Play';
+  active=control;
+  if (active) {
+    active.button.textContent='Ⅱ Pause';
+    lastTime=performance.now();
+    pendingFrame=requestAnimationFrame(tick);
+  }
+}
+function tick(now) {
+  if (!active) return;
+  const c=active, range=c.input;
+  const step=(Number(range.max)-Number(range.min))*Math.min(100,now-lastTime)/9000;
+  lastTime=now;
+  range.value=Number(range.value)+step*c.direction;
+  if (+range.value >= +range.max) c.direction=-1;
+  if (+range.value <= +range.min) c.direction=1;
+  c.update();
+  draw();
+  pendingFrame=requestAnimationFrame(tick);
+}
+for (const j of scene.joints) {
+  if (j.type==='fixed' || followers.has(j.name)) continue;
+  const group=drivers.get(j.name);
+  const panel=element($('controls'),'section');
+  const head=element(panel,'div','row');
+  const title=scene.mechanisms.length===1 ? 'Coupled' : displayName(group?.name ?? '');
+  element(head,'h2','',group ? title+' · '+group.waypoints.length+' poses' : 'Joint motion');
+  const button=element(head,'button','play','▶ Play');
+  const label=element(panel,'label','joint');
+  const row=element(label,'span','row');
+  element(row,'span','',displayName(j.name));
+  const value=element(row,'output');
+  const input=element(label,'input');
+  input.type='range';
+  input.min=group ? group.waypoints[0][j.name] : j.limits[0];
+  input.max=group ? group.waypoints.at(-1)[j.name] : j.limits[1];
+  input.step='any';
+  input.value=0;
+  const outputs=new Map();
+  for (const name of group?.outputs ?? []) {
+    const line=element(panel,'div','row readout');
+    element(line,'span','',displayName(name));
+    outputs.set(name,element(line,'b'));
+  }
+  const c={button,input,direction:1,update() {
+    const angle=Number(input.value);
+    q.set(j.name,angle);
+    value.textContent=format(j.name,angle);
+    input.setAttribute('aria-valuetext',value.textContent);
+    if (group) follow(group,angle);
+    for (const [name,node] of outputs) node.textContent=format(name,q.get(name));
+  }};
+  c.update();
+  controls.push(c);
+  input.oninput=() => {play(null); c.update(); draw()};
+  button.onclick=() => play(active===c ? null : c);
+}
+
+const colors=['#245570','#21a58f','#e89a34','#647eac','#9c62a1','#5289a9'];
+for (const [i,p] of scene.parts.entries()) {
+  const label=element($('parts'),'label','part');
+  const color=p.color || colors[i % colors.length];
+  element(label,'i').style.backgroundColor=color;
+  element(label,'span','',p.name);
+  p.show=element(label,'input');
+  p.show.type='checkbox';
+  p.show.checked=true;
+  p.show.onchange=draw;
+  p.rgb=color.slice(1).match(/../g).map(x => parseInt(x,16)/255);
+  const bytes=Uint8Array.from(atob(p.data),x=>x.charCodeAt(0));
+  p.count=bytes.length/24;
+  p.buf=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);
+  gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.STATIC_DRAW);
+  p.chain.reverse();
+}
+
+let yaw,pitch,zoom;
+function world(p,chain) {
+  for (const j of chain) {
+    if (j.type==='fixed') continue;
+    const v=q.get(j.name), o=j.origin_mm, a=mul(j.axis,1/Math.hypot(...j.axis));
+    p=j.type==='prismatic' ? add(p,mul(a,v)) : add(o,rot(sub(p,o),a,v));
+  }
+  return rot(rot(sub(p,scene.center),[0,0,1],yaw),[1,0,0],pitch);
+}
+
+function draw() {
+  const w=Math.max(1,Math.round(canvas.clientWidth*devicePixelRatio));
+  const h=Math.max(1,Math.round(canvas.clientHeight*devicePixelRatio));
+  if (canvas.width!==w || canvas.height!==h) {
+    canvas.width=w;
+    canvas.height=h;
+  }
+  gl.viewport(0,0,w,h);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const r=scene.radius,k=zoom*Math.min(w,h)/r;
+  gl.uniform3fv(U('scale'),[k/w,k/h,-.05/r]);
+  for (const p of scene.parts) {
+    if (!p.show.checked) continue;
+    const f=x=>world(x,p.chain),t=f([0,0,0]);
+    gl.uniform3fv(U('t'),t);
+    gl.uniformMatrix3fv(U('R'),false,[[1,0,0],[0,1,0],[0,0,1]].flatMap(x=>sub(f(x),t)));
+    gl.uniform3fv(U('color'),p.rgb);
+    gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);
+    ['p','n'].forEach((name,j) => {
+      const a=gl.getAttribLocation(program,name);
+      gl.enableVertexAttribArray(a);
+      gl.vertexAttribPointer(a,3,gl.FLOAT,false,24,j*12);
+    });
+    gl.drawArrays(gl.TRIANGLES,0,p.count);
+  }
+  $('count').textContent=scene.parts.filter(p=>p.show.checked).length+' / '+scene.parts.length;
+}
+
+function magnify(k) {
+  zoom=Math.max(.1,Math.min(12,zoom*k));
+  draw();
+}
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+canvas.onpointermove=e=>{
+  if (!canvas.hasPointerCapture(e.pointerId)) return;
+  yaw+=e.movementX*.01;
+  pitch+=e.movementY*.01;
+  draw();
+};
+canvas.onwheel=e=>{e.preventDefault(); magnify(Math.exp(-.001*e.deltaY))};
+$('in').onclick=()=>magnify(1.2);
+$('out').onclick=()=>magnify(1/1.2);
+function reset() {
+  play(null);
+  yaw=-.74;
+  pitch=-1.16;
+  zoom=1;
+  for (const c of controls) {
+    c.input.value=0;
+    c.direction=1;
+    c.update();
+  }
+  for (const p of scene.parts) p.show.checked=true;
+  draw();
+}
+$('reset').onclick=reset;
+window.onresize=draw;
+reset();
 </script>
+</html>

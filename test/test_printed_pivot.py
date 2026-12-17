@@ -1,5 +1,3 @@
-import shutil
-import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -8,7 +6,7 @@ import numpy as np
 import trimesh
 
 from modeling.blender import executable
-from modeling.sandbox import run_part
+from modeling.sandbox import run_part, supported
 from verification.compiler import export_plates
 from verification.manufacturing.printing import print_mesh
 from verification.solids import SurfaceDistances, load_volume, solid
@@ -132,8 +130,8 @@ class PrintedPivotTests(unittest.TestCase):
     def test_real_thread_requires_correct_hand_and_full_approach(self):
         try:
             executable()
-            if sys.platform != "darwin" or not shutil.which("sandbox-exec"):
-                self.skipTest("macOS Seatbelt unavailable")
+            if not supported():
+                self.skipTest("Native OS sandbox unavailable")
         except FileNotFoundError:
             self.skipTest("Blender unavailable")
         with TemporaryDirectory() as tmp:

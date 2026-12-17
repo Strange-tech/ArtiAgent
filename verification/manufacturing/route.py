@@ -12,6 +12,8 @@ from ..geometry import pair
 from ..solids import solid
 from ..incremental import key
 
+PRINT_SCREENS = ("floating_components", "support_feasibility", "support_removal", "thread_printability")
+
 
 def groups(plan):
     """The assembly step names the printed unit by its first member."""
@@ -108,6 +110,7 @@ def route_evidence(report, plan, source):
     # Do not retroactively invent observations for pre-fidelity archives.
     if any(c["stage"] == "slicing_fidelity" for c in checks):
         stages.append("slicing_fidelity")
+    stages.extend(s for s in PRINT_SCREENS if any(c["stage"] == s for c in checks))
     if report.get("snap_contact"):
         stages.append("snap_contact")
     gates = {s: combine([r for r in checks if r["stage"] == s]) for s in stages}
@@ -146,9 +149,12 @@ def route_evidence(report, plan, source):
             registry = os.getenv("ARTIAGENT_PRINT_TRIALS_JSON")
             if registry:
                 try:
-                    trial = json.loads(Path(registry).read_text()).get(signature, {})
+                    trial = json.loads(Path(registry).read_bytes()).get(signature, {})
                     observations = [trial.get(k) for k in ("support_removed","first_release","full_travel")]
                     if isinstance(trial.get("specimen_id"),str) and trial["specimen_id"].strip():
+                        if gates.get("support_removal") == "unknown" and type(observations[0]) is bool:
+                            gates["support_removal"] = "pass" if observations[0] else "fail"
+                            result["support_removed"] = observations[0]
                         if any(v is False for v in observations):
                             gates["first_release"] = "fail"
                         elif all(v is True for v in observations):

@@ -1,6 +1,10 @@
 """C2 external-contact kernel. Analytic geometry with no MuJoCo dependency."""
 
+import json
+from pathlib import Path
 import shutil
+import subprocess
+import sys
 import unittest
 
 import numpy as np
@@ -20,6 +24,23 @@ def surface(mesh, points=None):
 
 @unittest.skipUnless(shutil.which("c++"), "Optional C++17 contact kernel unavailable")
 class MeshContacts(unittest.TestCase):
+    def test_worker_releases_library_and_build_directory_on_exit(self):
+        # Keep a live native handle through interpreter shutdown, as in a worker.
+        code = """
+import json
+import numpy as np
+from verification.physics.mesh_contacts import Surface, _library
+surface = Surface(np.eye(3), [[0, 1, 2]], np.eye(3))
+print(json.dumps(_library()._name))
+"""
+        worker = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=Path(__file__).resolve().parents[1],
+            capture_output=True, timeout=100,
+        )
+        self.assertEqual(worker.returncode, 0, worker.stderr)
+        self.assertFalse(Path(json.loads(worker.stdout)).parent.exists(), worker.stderr)
+
     def test_rigid_transform_midpoint_and_direction(self):
         cube = trimesh.creation.box([2, 2, 2])
         a = surface(cube, cube.triangles_center)

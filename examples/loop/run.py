@@ -38,10 +38,15 @@ def snapshot(folder):
             ROOT / d, folder / d, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
         )
     shutil.copy2(ROOT / "main.py", folder / "main.py")
-    (folder / ".local-bin").mkdir()
-    (folder / ".local-bin/mcp").symlink_to(
-        ROOT / ".local-bin/mcp", target_is_directory=True
-    )
+    vendor = ROOT / ".local-bin/mcp"
+    if vendor.is_dir():
+        local = folder / ".local-bin/mcp"
+        if sys.platform == "win32":
+            # A normal Windows account may not have the symlink privilege.
+            shutil.copytree(vendor, local, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        else:
+            local.parent.mkdir()
+            local.symlink_to(vendor, target_is_directory=True)
 
 
 def setup(study, case, arm):

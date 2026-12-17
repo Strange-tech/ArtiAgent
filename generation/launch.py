@@ -5,18 +5,30 @@ import os
 import subprocess
 import sys
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 
+from .progress import follow
 from .session import ROOT, review, audit, key, read, code, tree, digest
 from .typed_tools import MCP_TOOLS
 
 
-def command(root, anchor, directory, prompt, image=None):
-    env = {
+def server_environment():
+    """Preserve interpreter isolation and the Windows profile needed for LPAC."""
+    keys = ["BLENDER_BIN", "ARTIAGENT_MUJOCO_PYTHON"]
+    if sys.platform == "win32":
+        keys.extend(("SystemRoot", "ProgramFiles", "USERPROFILE", "LOCALAPPDATA",
+                     "APPDATA", "TEMP", "TMP"))
+    env = {k: os.environ[k] for k in keys if k in os.environ}
+    if sys.flags.no_user_site:
+        env["PYTHONNOUSERSITE"] = "1"
+    return env
+
+
+def command(root, anchor, directory, prompt, image=None, *, stage_log=None):
+    env = server_environment() | {
         k: os.environ[k]
         for k in (
-            "BLENDER_BIN",
-            "ARTIAGENT_MUJOCO_PYTHON",
             "BAMBU_STUDIO_BIN",
             "ARTIAGENT_BAMBU_PRESET",
             "ARTIAGENT_FREE_DYNAMICS",
@@ -35,6 +47,8 @@ def command(root, anchor, directory, prompt, image=None):
     drive_timeout = int(env.get("ARTIAGENT_DRIVE_TIMEOUT_S", "900"))
     if drive_timeout < 1:
         raise ValueError("ARTIAGENT_DRIVE_TIMEOUT_S must be positive")
+    if stage_log:
+        env["ARTIAGENT_STAGE_LOG"] = stage_log.name
     server = dict(
         command=sys.executable,
         args=["-m", "main", "serve", str(root.resolve()), anchor],
@@ -53,10 +67,14 @@ def command(root, anchor, directory, prompt, image=None):
 
     cmd = [
         "codex",
-        "-a",
-        "never",
         "exec",
         "--ignore-user-config",
+        "-c",
+        'approval_policy="never"',
+        "-c",
+        "skills.bundled.enabled=false",
+        "-c",
+        "skills.include_instructions=false",
         "--ephemeral",
         "--json",
         "--skip-git-repo-check",
@@ -113,17 +131,28 @@ def has_new_actions(root, before):
     return False
 
 
-def launch(root, anchor, prompt, image=None, *, acceptance=None):
+def launch(root, anchor, prompt, image=None, *, acceptance=None, progress=False):
     m = read(root / "manifest.json")
     if key(m) != anchor or tree(root / "seed") != m["seed"] or code() != m["sdk"]:
         raise ValueError("Frozen inputs or SDK changed")
     before = audit(root)
+    if progress:
+        prompt += (
+            "\nGive short public progress updates in Chinese before modeling, when "
+            "choosing a revision, and before final verification. State the current "
+            "objective, observable findings and next action. Do not include private reasoning."
+        )
     if acceptance is None:
         acceptance = "joint-function" if m["mode"] == "fabrication" else "fabrication"
     if m["mode"] == "fabrication":
         from .control import enabled
         if not enabled(root):
             prompt += (
+                "\nFor FDM compare feasible build groupings using synthesis.fabrication and the measured stock. "
+                "Explain the selected grouping, installation access and support removal in plan.design. "
+                "Inspect print_review on every compile. When a fabrication conflict persists across poses, "
+                "evaluate an alternative grouping or local design, then recheck installation, retention and travel. "
+                "Preserve the frozen process and report unresolved tradeoffs. "
                 "\nWhen compile returns a visual_pair, inspect the matched images and call assess_preference "
                 "before changing the design. Use visual_pair for other compiled finalists as needed. "
                 "Give a location, reason and suggestion even for a tie. Keep physical checks primary. "
@@ -140,14 +169,15 @@ def launch(root, anchor, prompt, image=None, *, acceptance=None):
                    "support and the use is satisfied. Cite assumptions and evidence. Missing physical "
                    "tests alone never require a revision or an inconclusive verdict. Report strict C2, "
                    "manufacturing risks and real-world validation separately. Never claim print readiness. "
-                   "Keep a feasible co-print when only specimen_pending or an uncalibrated process gap remains. "
+                   "Keep a feasible design when only specimen_pending or an uncalibrated process gap remains. "
                    "Treat missing_configuration as a host request. Change the design for a specific functional "
                    "or manufacturing conflict, never solely to remove an unknown or reduce the number of warnings.")
     with tempfile.TemporaryDirectory(prefix="artiagent-client-") as folder:
         fd, name = tempfile.mkstemp(prefix="codex-", suffix=".jsonl", dir=root)
         os.close(fd)
         log = Path(name)
-        args = command(root, anchor, folder, prompt, image)
+        args = command(root, anchor, folder, prompt, image,
+                       stage_log=log.with_suffix(".stages.log") if progress else None)
         metadata = dict(
             anchor=anchor,
             prior_audit_head=before,
@@ -157,12 +187,14 @@ def launch(root, anchor, prompt, image=None, *, acceptance=None):
             client=subprocess.check_output(["codex", "--version"], text=True).strip(),
         )
         log.with_suffix(".run.json").write_text(
-            json.dumps(metadata, indent=2, ensure_ascii=False)
+            json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n"
         )
-        with log.open("w") as stream:
+        monitor = follow(log) if progress else nullcontext()
+        with log.open("wb") as stream, monitor as diagnostics:
             result = subprocess.run(
                 args,
                 stdout=stream,
+                stderr=diagnostics,
                 stdin=subprocess.DEVNULL,
             )
         if result.returncode:
@@ -171,11 +203,15 @@ def launch(root, anchor, prompt, image=None, *, acceptance=None):
             return dict(
                 exit_code=2, events=str(log), reason="No generation actions recorded"
             )
+        if progress:
+            print("[审计] 正在核对冻结输入、操作记录和当前候选版本", file=sys.stderr, flush=True)
         evidence = review(root, anchor)
         status = 0
         if m["mode"] == "fabrication":
             from verification.independent import after_generation
 
+            if progress:
+                print("[C2] 正在核对独立验证结果", file=sys.stderr, flush=True)
             try:
                 evidence["independent_c2"] = after_generation(root, evidence)
             except (

@@ -39,8 +39,10 @@ class StepReviewTests(unittest.TestCase):
                 publish(folder,'patch','looks acceptable','agent')
             self.assertFalse((folder/'selected').exists())
             shape.write_bytes(b'original')
-            first=publish(folder,'patch','keeps the original seat','agent')
-            self.assertEqual(first,publish(folder,'patch','keeps the original seat','agent'))
+            reason='保留原有支座 ⚙'
+            first=publish(folder,'patch',reason,'agent')
+            self.assertEqual(first,json.loads((folder/'selected/decision.json').read_bytes()))
+            self.assertEqual(first,publish(folder,'patch',reason,'agent'))
             self.assertEqual((folder/'selected/body.step').read_bytes(),b'original')
             with self.assertRaisesRegex(ValueError,'already recorded'):
                 publish(folder,'patch','other reason','agent')

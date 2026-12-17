@@ -5,6 +5,7 @@ import os
 import tempfile
 import time
 import traceback
+from contextvars import ContextVar
 from functools import partial as bind
 from pathlib import Path
 
@@ -26,6 +27,9 @@ from .physics import physical_evidence, full_evidence
 from .preservation import preservation
 from .solids import load_volume
 from .stock_loss import diagnose
+
+# Optional host telemetry scoped to one call. Build evidence stays on disk.
+stage_observer = ContextVar("stage_observer", default=None)
 
 
 def checks_status(checks):
@@ -73,6 +77,9 @@ def compile_design(work, *, full=False, archived_build=None):
             ),
         )
         tmp.replace(out / "progress.json")
+        observer = stage_observer.get()
+        if observer is not None:
+            observer(out.name, transitions[-1])
 
     stage = "input"
     try:
@@ -136,7 +143,7 @@ def compile_design(work, *, full=False, archived_build=None):
                     "part": part,
                     "error": str(exc),
                 }
-                (out / f"{part}.error.log").write_text(traceback.format_exc())
+                (out / f"{part}.error.log").write_text(traceback.format_exc(), encoding="utf-8")
                 raw = out / (part + ".stl")
                 rejected = out / "rejected" / raw.name
                 if raw.exists():
@@ -188,13 +195,24 @@ def compile_design(work, *, full=False, archived_build=None):
         stage = "orientation"
         progress(stage)
         units, unit_plan = print_units(meshes, plan)
-        unit_angles = orientations(units, unit_plan)
+        options = {}
+        unit_angles = orientations(units, unit_plan, members=meshes, alternatives=options)
+        snap_profile = contract.get("snap_profile") or contract.get("pawl_probe", {}).get("profile")
+        report["orientation_candidates"] = options
+        if not partial:
+            from .refinement.print_strategy import compare_poses
+
+            comparison = compare_poses(out, units, unit_plan, meshes, plan, options, local, snap_profile, progress)
+            report["orientation_comparison"] = comparison
+            if comparison["selected"] is not None:
+                unit_angles = comparison["trials"][comparison["selected"] - 1]["angles"]
         unit_plan = dict(unit_plan, print_rotation_deg=unit_angles)
         co = co_print_groups(plan)
         angles = {member: angle for name, angle in unit_angles.items() for member in co.get(name, [name])}
         report["checks"].extend(clearance_rows(meshes, plan))
         report["automatic_orientations"] = sorted(
-            set(meshes) - set(plan.get("print_rotation_deg", {}))
+            member for name, poses in options.items() if not poses[0]["explicit"]
+            for member in co.get(name, [name])
         )
         plan = dict(plan, print_rotation_deg=angles)
         stage = "validation"
@@ -255,9 +273,12 @@ def compile_design(work, *, full=False, archived_build=None):
         report["print_directory"] = str(plates)
         stage = "plate_layout"
         progress(stage)
-        snap_profile = contract.get("snap_profile") or contract.get("pawl_probe", {}).get("profile")
         plate_checks(plates, units, unit_plan, report["checks"], partial, progress,
                      **({"snap_profile": snap_profile} if snap_profile is not None else {}))
+        from .manufacturing.support import support_checks
+        stage = "support_feasibility"
+        progress(stage)
+        report["checks"].extend(support_checks(meshes, plan, report["checks"]))
         stage = "slicing_fidelity"
         progress(stage)
         from .manufacturing.fidelity import scan_build
@@ -265,6 +286,8 @@ def compile_design(work, *, full=False, archived_build=None):
                                  provisional=report["local_cut_quality"]))
         fidelity = report[stage]
         report["checks"].append({k: v for k, v in fidelity.items() if k != "plates"})
+        from .manufacturing.fidelity import thread_checks
+        report["checks"].extend(thread_checks(plan, fidelity))
         # A single declared gap cannot stand in for every joint on a multi-link design.
         covered = {
             frozenset(parts[n] for n in item["parts"])
@@ -425,6 +448,12 @@ def compile_design(work, *, full=False, archived_build=None):
             progress(stage)
             verify_attachments(report, meshes, plan, source)
         report["fabrication_route"] = route_evidence(report, plan, source)
+        route = report["fabrication_route"]
+        if "support_removed" in route:
+            for row in report["checks"]:
+                if row["stage"] == "support_removal" and row["status"] == "unknown":
+                    row.update(status=route["gates"]["support_removal"], specimen_id=route["specimen_id"],
+                               reason="Recorded support removal on the matching specimen", next_action=None)
         process = report["fabrication_route"].get("clearance_evidence", {})
         if process.get("process_limit") == "coupon_screen":
             for row in report["checks"]:
@@ -437,7 +466,7 @@ def compile_design(work, *, full=False, archived_build=None):
         report["status"] = checks_status(report["checks"])
     except Exception as exc:  # noqa: BLE001 - emit a failure report at the compiler boundary
         report["checks"].append({"stage": stage, "status": "fail", "error": str(exc)})
-        (out / "error.log").write_text(traceback.format_exc())
+        (out / "error.log").write_text(traceback.format_exc(), encoding="utf-8")
     if "fabrication_route" not in report:
         report["fabrication_route"] = dict(stage="fabrication_route", status="unknown",
                                            reason="Build stopped before the complete manufacturing route was verified")

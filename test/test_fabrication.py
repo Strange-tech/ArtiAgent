@@ -1,7 +1,5 @@
 import json
 import os
-import shutil
-import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,6 +9,7 @@ import numpy as np
 import trimesh
 
 from modeling.blender import executable
+from modeling.sandbox import supported
 from synthesis.source import prepare
 from verification.connector_retention import withdraw
 from verification.checks import inspect
@@ -20,11 +19,7 @@ from verification.solids import solid
 
 def has_blender():
     try:
-        return (
-            sys.platform == "darwin"
-            and bool(shutil.which("sandbox-exec"))
-            and bool(executable())
-        )
+        return supported() and bool(executable())
     except FileNotFoundError:
         return False
 

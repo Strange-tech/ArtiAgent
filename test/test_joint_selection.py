@@ -49,12 +49,14 @@ class Guides(unittest.TestCase):
         self.assertEqual(docs["stage"], "fabrication")
         self.assertEqual(docs["contract"], {"compile_limit": 1})
         self.assertTrue(docs["joint_selection"])
-        self.assertEqual(docs["optimization"], (session.ROOT / "skills/refinement.md").read_text())
+        self.assertEqual(
+            docs["optimization"], (session.ROOT / "skills/refinement.md").read_text(encoding="utf-8")
+        )
         self.assertEqual(set(docs["references"]), self.topics)
         for topic in self.topics:
             with self.subTest(topic=topic):
                 path = session.ROOT / "skills/references" / f"{topic}.md"
-                content = path.read_text()
+                content = path.read_text(encoding="utf-8")
                 self.assertTrue(content.strip())
                 self.assertNotIn(content, str(docs))
                 self.assertEqual(
@@ -130,12 +132,25 @@ class Guides(unittest.TestCase):
             outside = sdk / "outside.md"
             outside.write_text("frozen text")
             path.unlink()
-            path.symlink_to(outside)
+            try:
+                path.symlink_to(outside)
+            except OSError as exc:
+                if getattr(exc, "winerror", None) != 1314:
+                    raise
+                path.hardlink_to(outside)
             with self.assertRaisesRegex(ValueError, "Symlinks"):
                 self.manual(reference="joint_taxonomy")
             path.unlink()
             refs.rmdir()
-            refs.symlink_to(sdk, target_is_directory=True)
+            try:
+                refs.symlink_to(sdk, target_is_directory=True)
+            except OSError as exc:
+                if getattr(exc, "winerror", None) != 1314:
+                    raise
+                # Junctions redirect a directory without the symlink privilege.
+                import _winapi
+
+                _winapi.CreateJunction(str(sdk), str(refs))
             with self.assertRaisesRegex(ValueError, "Symlinks"):
                 self.manual(reference="joint_taxonomy")
 

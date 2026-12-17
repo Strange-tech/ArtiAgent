@@ -25,7 +25,7 @@ def bounds(shape):
 
 
 def read_json(path):
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_bytes())
 
 
 def move(shape, origin, angle, shift=ZERO):

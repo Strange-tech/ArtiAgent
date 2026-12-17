@@ -1,6 +1,5 @@
 """Exercise the actual hand-off from the trusted catalog to isolated bpy and C2."""
 
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +8,7 @@ from unittest.mock import patch
 from generation.assessment import function_targets, measurements
 from generation.session import check_plan, store_design
 from modeling.blender import render_part
+from modeling.sandbox import supported
 from modeling.export import save
 from modeling.joint_assets import definition, extend_assets
 from verification.incremental import Cache
@@ -73,7 +73,7 @@ class JointHost(unittest.TestCase):
         self.assertIsNotNone(key)
         self.assertNotEqual(key, Cache(self.w, self.out, False).fingerprint("base"))
 
-    @unittest.skipUnless(sys.platform == "darwin", "native bpy requires macOS sandbox")
+    @unittest.skipUnless(supported(), "Native OS sandbox required")
     def test_isolated_build_and_screen_real_stls(self):
         meshes = {
             part: render_part(self.w, self.out, part, draft=False)[0] for part in self.plan["parts"]

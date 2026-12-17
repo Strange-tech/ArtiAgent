@@ -1,7 +1,9 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from verification.manufacturing.bambu_profile import (
     FILAMENT,
@@ -41,7 +43,9 @@ class A1Presets(unittest.TestCase):
 
     def test_inheritance_templates_and_reproducibility(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            folder = Path(tmp).resolve() / "Bambu Studio"
+            root = folder / "resources/profiles"
+            root.mkdir(parents=True)
             (root / "BBL.json").write_text(json.dumps(dict(version="02.09.00.89")))
 
             def preset(kind, name, **fields):
@@ -74,6 +78,9 @@ class A1Presets(unittest.TestCase):
                 return resolve_a1(root / "out", profiles=root)
 
             files = resolve()
+            with patch.dict(os.environ, {"BAMBU_STUDIO_BIN": str(folder / "bambu-studio.exe")}):
+                windows = resolve_a1(Path(tmp) / "resolved")
+                self.assertEqual([p.read_bytes() for p in files], [p.read_bytes() for p in windows])
             machine, process, filament = [json.loads(p.read_text()) for p in files]
             self.assertEqual(machine["name"], MACHINE)
             self.assertEqual(machine["machine_start_gcode"], "; start")

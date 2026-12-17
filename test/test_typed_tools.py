@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import trimesh
 
-from generation.launch import command
+from generation.launch import command, server_environment
 from generation.session import ROOT, audit, init
 from generation.typed_tools import MCP_TOOLS
 from synthesis.geometry_query import resolve_parts
@@ -18,6 +18,20 @@ from synthesis.source import prepare
 
 
 class ToolBoundary(unittest.TestCase):
+    def test_windows_mcp_inherits_profile_and_interpreter_isolation_only(self):
+        import os
+        from types import SimpleNamespace
+
+        with (
+            patch.object(sys, "platform", "win32"),
+            patch.object(sys, "flags", SimpleNamespace(no_user_site=1)),
+            patch.dict(os.environ, {"LOCALAPPDATA": "profile", "TMP": "temporary",
+                                    "HOST_SECRET": "private"}, clear=True),
+        ):
+            self.assertEqual(server_environment(), {
+                "LOCALAPPDATA": "profile", "TMP": "temporary", "PYTHONNOUSERSITE": "1"
+            })
+
     def test_module_resolution_never_guesses_or_shadows_an_asset(self):
         links = {"base": ["a", "b"], "handle": ["c"], "b": ["c"]}
         self.assertEqual(resolve_parts(["handle", "b"], links), ["c", "b"])
@@ -191,5 +205,6 @@ class TypedTransport(unittest.IsolatedAsyncioTestCase):
             command=sys.executable,
             args=["-m", "main", "serve", str(root), anchor],
             cwd=str(ROOT),
+            env=server_environment(),
         )
         return root, server

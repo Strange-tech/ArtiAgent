@@ -1,13 +1,15 @@
 """Runs inside a private Blender sandbox, once per requested part."""
 
-import resource
 import sys
 from pathlib import Path
 
 import bpy
 
-resource.setrlimit(resource.RLIMIT_FSIZE, (32 << 20, 32 << 20))
-resource.setrlimit(resource.RLIMIT_CPU, (150, 155))
+if sys.platform != "win32":
+    import resource
+
+    resource.setrlimit(resource.RLIMIT_FSIZE, (32 << 20, 32 << 20))
+    resource.setrlimit(resource.RLIMIT_CPU, (150, 155))
 root = Path.cwd()
 sys.dont_write_bytecode = True
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -33,7 +35,7 @@ def asset(name):
 
 
 scope = dict(asset=asset, __name__="model")
-exec(compile((root / "candidate.py").read_text(), "candidate.py", "exec"), scope)
+exec(compile((root / "candidate.py").read_text(encoding="utf-8"), "candidate.py", "exec"), scope)
 obj = scope["build"]((root / "part.txt").read_text())
 if not isinstance(obj, bpy.types.Object) or obj.type != "MESH":
     raise ValueError("build(part) must return one linked Blender mesh object")

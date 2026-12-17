@@ -32,6 +32,14 @@ def _envelope(xy, lo, hi, radius, pivot, *, inside=False):
     )
 
 
+def _area_patches(section):
+    # Manifold can decompose an empty intersection into one empty section.
+    # Its bounds are ±DBL_MAX, so even a finite-coordinate check misses it.
+    for patch in section.decompose():
+        if not patch.is_empty() and 0 < patch.area() < math.inf:
+            yield patch
+
+
 def _guide_centres(stock, window, z, minimum):
     """Seed offset guide lines near facing stock, including separate rails.
 
@@ -44,7 +52,7 @@ def _guide_centres(stock, window, z, minimum):
     seen = set()
     for r in (minimum, 2 * minimum, 4 * minimum):
         patches = a.offset(r) ^ b.offset(r) ^ area
-        for patch in sorted(patches.decompose(), key=lambda p: -p.area())[:8]:
+        for patch in sorted(_area_patches(patches), key=lambda p: -p.area())[:8]:
             low, high = np.reshape(patch.bounds(), (2, 2))
             mid = (low + high) / 2
             spread = (high - low) * 0.3
@@ -54,7 +62,7 @@ def _guide_centres(stock, window, z, minimum):
                 # centre. Across its middle, separate the two side walls.
                 size = axis * (high - low) + (1 - axis) * (minimum / 10)
                 strip = md.CrossSection.square(size, center=True).translate(mid)
-                for piece in (patch ^ strip).decompose():
+                for piece in _area_patches(patch ^ strip):
                     candidates.append(np.reshape(piece.bounds(), (2, 2)).mean(axis=0))
                 candidates.extend([mid + axis * spread, mid - axis * spread])
             for pt in candidates:

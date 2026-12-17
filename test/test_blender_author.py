@@ -1,5 +1,3 @@
-import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,17 +7,14 @@ import trimesh
 
 from generation.session import call, init, work
 from modeling.blender import build, executable
+from modeling.sandbox import supported
 from verification.explore import gravity
 from verification.solids import load_volume
 
 
 def installed():
     try:
-        return (
-            sys.platform == "darwin"
-            and shutil.which("sandbox-exec")
-            and bool(executable())
-        )
+        return supported() and bool(executable())
     except FileNotFoundError:
         return False
 

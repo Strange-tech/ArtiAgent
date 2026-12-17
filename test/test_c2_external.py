@@ -1,9 +1,7 @@
-import importlib.util
 import json
 import math
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -15,17 +13,13 @@ import trimesh
 
 from verification.external import evaluate
 from verification.manufacturing.printing import inspect_slice
-from verification.physics import full_evidence
+from verification.physics import full_evidence, mujoco_python
 from verification.physics.cycles import (
     connector_readings, schedules, cross_joint_readings, coupling_summary, monitor_specs,
 )
 from verification.physics.free import describe, screen
 
-HAVE_WORKER = shutil.which("c++") and (
-    os.getenv("ARTIAGENT_MUJOCO_PYTHON")
-    or (Path(sys.executable).resolve().parents[2] / "mujoco/bin/python").is_file()
-    or importlib.util.find_spec("mujoco")
-)
+HAVE_WORKER = shutil.which("c++") and mujoco_python(available_only=True)
 
 
 class ExternalEvidence(unittest.TestCase):

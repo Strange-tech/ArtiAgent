@@ -3,6 +3,12 @@
 import math
 
 from ..range_witnesses import passed, rows, travel
+from ..manufacturing.route import PRINT_SCREENS
+
+
+def _print_risks(report):
+    gates = report.get("fabrication_route", {}).get("gates", {})
+    return {k: v for k, v in gates.items() if k in (*PRINT_SCREENS, "slice", "slicing_fidelity", "plate_layout")}
 
 
 def appearance(report):
@@ -27,6 +33,11 @@ def end_state(row, side):
 def protected_losses(old, new):
     """Record lost evidence per joint and side, even if the total count improved."""
     losses = []
+    prior, current = _print_risks(old), _print_risks(new)
+    for stage, state in current.items():
+        if (prior.get(stage) == "pass" and state != "pass") or (
+                state == "fail" and prior.get(stage) != "fail"):
+            losses.append(stage)
     for stage in (
         "geometry",
         "preservation",
@@ -192,6 +203,12 @@ def decision(before, after):
             review_bands_pp=bands,
             reason="Inspect the shape tradeoff before selecting this draft. Bands are review preferences only.",
         )
+    if now[:7] == prev[:7] and a == b:
+        old, new = _print_risks(before), _print_risks(after)
+        if old and old.keys() <= new.keys() and any(
+                new[k] == "pass" and old[k] != "pass" for k in old):
+            return dict(choice="advance", lost=[], reason="Improved measured manufacturing evidence. "
+                        "Recheck assembly, retention and motion independently.")
     if now < prev:
         return dict(
             choice="advance",
@@ -217,9 +234,18 @@ def advice(report):
             )
         ]
     process = report.get("fabrication_route", {}).get("clearance_evidence", {})
-    if process.get("missing_configuration") or process.get("process_limit") == "pending_calibration":
+    problems = [row for row in report.get("checks", []) if row["stage"] in PRINT_SCREENS
+                and row["status"] in ("fail", "unknown")]
+    if problems:
+        tasks.append(dict(priority=1, action="review_print_strategy",
+                          affected=[dict(stage=r["stage"], part=r.get("part"), plate=r.get("plate"),
+                                         reason=r.get("reason"), next_action=r.get("next_action"))
+                                    for r in problems[:8]],
+                          hint="Use print_review to locate affected units. Compare viable poses and groupings "
+                               "under the same process. Recheck assembly, retention and travel on a revised plan."))
+    if process.get("missing_configuration") or (not problems and process.get("process_limit") == "pending_calibration"):
         tasks.append(dict(priority=2, action=process["next_action"], geometry_edit=False,
-                          reason="Preserve the mechanism. Request process evidence separately from geometric repairs."))
+                          reason="Request calibration separately. Resolve any digital manufacturing conflicts first."))
     elif process.get("next_action") in {"increase_process_gap", "review_coupon_risk"}:
         tasks.append(dict(priority=1, action=process["next_action"], evidence=process))
     for name, r in travel(report).items():

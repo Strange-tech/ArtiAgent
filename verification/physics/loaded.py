@@ -6,16 +6,15 @@ flanks and all lateral contacts have to carry the loads through mesh contact.
 """
 import json
 import math
-import os
 from pathlib import Path
 import subprocess
-import sys
 
 import numpy as np
 import trimesh
 
 from modeling.export import save
 from ..solids import solid, unit
+from . import mujoco_python
 from .free import describe
 
 
@@ -125,11 +124,9 @@ def screen(meshes, plan, source, operation, out, *, fine=False, duration_s=.06,
     out.mkdir(parents=True, exist_ok=False)
     save(out / "inputs.json", spec)
     np.savez(out / "mesh_samples.npz", **samples)
-    sibling = Path(sys.executable).resolve().parents[2] / "mujoco/bin/python"
-    python = os.environ.get("ARTIAGENT_MUJOCO_PYTHON") or (
-        str(sibling) if sibling.is_file() else sys.executable)
+    python = mujoco_python()
     result = subprocess.run([python, "-I", str(Path(__file__).with_name("loaded_trial.py")), str(out)],
-                            text=True, capture_output=True, timeout=1200)
+                            stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=1200)
     (out/"worker.log").write_text(result.stdout+result.stderr)
     if result.returncode:
         raise RuntimeError(result.stderr[-900:])

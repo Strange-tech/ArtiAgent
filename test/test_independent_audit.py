@@ -92,7 +92,9 @@ class ObjectiveTests(unittest.TestCase):
                              budget=400, tolerance_mm=0.5, gallery=False)
             self.assertEqual(explicit["joints"][0]["fixed_play"], "fail")
             self.assertTrue((out / "index.html").exists())
-            self.assertNotIn("/*DATA*/", (out / "index.html").read_text())
+            html = (out / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("/*DATA*/", html)
+            self.assertIn("当前模型", html)
             self.assertFalse(result["print_ready"])
             self.assertEqual(
                 data(out / "contexts.json")[0]["target"]["type"], "prismatic"

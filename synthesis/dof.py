@@ -18,7 +18,7 @@ def read_spec(value, joints):
     if value is None:
         return {}
     if isinstance(value, (str, Path)):
-        value = json.loads(Path(value).read_text())
+        value = json.loads(Path(value).read_bytes())
     names = [j.attrib["name"] for j in joints]
     if len(set(names)) != len(names):
         raise ValueError("Ambiguous URDF joint names")
